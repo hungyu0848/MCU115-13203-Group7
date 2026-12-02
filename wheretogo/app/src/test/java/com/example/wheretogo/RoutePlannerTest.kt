@@ -1,0 +1,64 @@
+package com.example.wheretogo
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class RoutePlannerTest {
+    private val origin = PlanningCatalog.departures.first()
+    private fun conditions(time: AvailableTime = AvailableTime.ONE_DAY, budget: Int = 500) =
+        TripConditions(origin, time, budget)
+
+    @Test fun noSelectionHasExplicitResult() {
+        assertSame(RouteResult.NoSelection, RoutePlanner.arrange(conditions(), emptyList()))
+    }
+
+    @Test fun shuffledSelectionHasStableOrderAndIncludesReturnTravel() {
+        val selected = PlanningCatalog.attractions.reversed()
+        val route = (RoutePlanner.arrange(conditions(), selected) as RouteResult.Ready).route
+        assertEquals(listOf("qianshui", "baisha", "fugui"), route.stops.map { it.id })
+        assertEquals(180L, route.visitMinutes)
+        assertEquals(0L, route.admissionTwd)
+        val outbound = PlanningCatalog.distanceKm(origin, route.stops.first().location) +
+            route.stops.zipWithNext().sumOf { (a, b) -> PlanningCatalog.distanceKm(a.location, b.location) }
+        assertEquals(outbound + PlanningCatalog.distanceKm(route.stops.last().location, origin),
+            route.straightDistanceKm, 0.000001)
+        assertEquals(route.travelMinutes + 180, route.totalMinutes)
+        assertEquals(selected, PlanningCatalog.attractions.reversed())
+    }
+
+    @Test fun individuallyEligibleStopsCanExceedCombinedHalfDayLimit() {
+        val c = conditions(AvailableTime.HALF_DAY)
+        assertEquals(3, PlanningCatalog.recommend(c).size)
+        val result = RoutePlanner.arrange(c, PlanningCatalog.recommend(c)) as RouteResult.ExceedsLimits
+        assertTrue(result.minutesOver > 0)
+        assertEquals(result.route.totalMinutes - 240, result.minutesOver)
+        assertEquals(0L, result.budgetOver)
+    }
+
+    @Test fun singleStopUsesSameTimeEstimateAsRecommendations() {
+        val stop = PlanningCatalog.attractions.first()
+        val route = (RoutePlanner.arrange(conditions(), listOf(stop)) as RouteResult.Ready).route
+        assertEquals(PlanningCatalog.estimatedRoundTripMinutes(origin, stop), route.totalMinutes)
+    }
+
+    @Test fun costsAreSummedWithoutIntegerOverflowAndBothLimitsAreReported() {
+        val stops = PlanningCatalog.attractions.take(2).map {
+            it.copy(admissionTwd = Int.MAX_VALUE, visitMinutes = Int.MAX_VALUE)
+        }
+        val result = RoutePlanner.arrange(conditions(), stops) as RouteResult.ExceedsLimits
+        assertEquals(4294967294L, result.route.admissionTwd)
+        assertTrue(result.budgetOver > 0)
+        assertTrue(result.minutesOver > 0)
+    }
+
+    @Test fun exactLimitsAreAllowedAndInvalidStopMetadataFailsFast() {
+        val stop = PlanningCatalog.attractions.first()
+        val travel = TravelEstimate.minutes(PlanningCatalog.distanceKm(origin, stop.location) * 2)
+        val exact = stop.copy(visitMinutes = (480 - travel).toInt(), admissionTwd = 500)
+        val result = RoutePlanner.arrange(conditions(), listOf(exact)) as RouteResult.Ready
+        assertEquals(480L, result.route.totalMinutes)
+        assertEquals(500L, result.route.admissionTwd)
+        assertThrows(IllegalArgumentException::class.java) { stop.copy(admissionTwd = -1) }
+        assertThrows(IllegalArgumentException::class.java) { RoutePlanner.arrange(conditions(), listOf(stop, stop)) }
+    }
+}

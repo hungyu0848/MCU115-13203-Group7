@@ -10,7 +10,12 @@ data class LocalAttraction(
     val visitMinutes: Int,
     val admissionTwd: Int,
     val sourceUrl: String
-)
+) {
+    init {
+        require(id.isNotBlank()) { "Stop ID is required" }
+        require(visitMinutes >= 0 && admissionTwd >= 0) { "Negative stay or admission estimate" }
+    }
+}
 
 /** Small, curated starting catalogue; not an online search result or exhaustive POI list. */
 object PlanningCatalog {
@@ -40,8 +45,8 @@ object PlanningCatalog {
     }
 
     // A transparent screening estimate, not a road routing engine or travel-time guarantee.
-    fun estimatedRoundTripMinutes(origin: Departure, spot: LocalAttraction): Int =
-        ceil(distanceKm(origin, spot.location) * 2 * 1.5 / 25 * 60).toInt() + spot.visitMinutes
+    fun estimatedRoundTripMinutes(origin: Departure, spot: LocalAttraction): Long =
+        TravelEstimate.minutes(distanceKm(origin, spot.location) * 2) + spot.visitMinutes
 
     fun recommend(conditions: TripConditions, query: String = ""): List<LocalAttraction> =
         attractions.filter { spot ->
