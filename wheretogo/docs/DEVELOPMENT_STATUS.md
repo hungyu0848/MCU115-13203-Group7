@@ -1,5 +1,31 @@
 # 《今天去哪？》開發進度
 
+## 2026-12-02 期末衝刺
+
+已核對專案內 12 頁企畫書的功能章節、既有 A～H 對照及目前程式。以下狀態以工作樹為準，舊紀錄保留在下方。
+
+| 範圍 | 實作現況與待驗證 |
+| --- | --- |
+| A／B 會員和首頁 | 本機 Room 註冊、登入、登入保留與登出已存在。首頁已接「我的行程」。使用者 12/02 初測首頁與既有登入狀態正常。 |
+| C 條件設定 | 可選四個常用起點，或依名稱、地址搜尋新北市官方觀光景點作為起點。時間、每人預算、選填的交通預留費與多選偏好可一併設定。出發地及費用隨行程快照保留。 |
+| D 景點選擇 | 本機依條件推薦與搜尋、線上新北市景點搜尋、勾選與取消已接入。線上來源為新北市官方資料，以名稱或地址在手機篩選，選擇可跨搜尋與畫面重建保留。 |
+| E／F 路線與詳情 | 既有建議順序、按需 OSM 地圖、單點外部地圖與 Open-Meteo。新增可選的三芝遊客中心休息建議，重算時間並隨行程保存。無相容地圖 App 時可開啟瀏覽器的 Google Maps 路線頁。使用者 12/02 初測排序及 Open-Meteo 正常。 |
+| G 我的行程 | 接上同一 `accounts.db` 的新增表遷移、登入帳號範圍、儲存及重開詳情。保留景點座標、參觀順序和原始估算說明。經使用者明確授權，已加入確認後刪除目前帳號單筆行程的入口。詳情透過 App 內部唯讀 ContentProvider 查詢。 |
+| H 個人中心與課程要求 | 個人中心提供帳號、我的行程、App 資訊、登出和本機意見回饋。Room 保存主要操作與頁面停留時間。使用者觸發短時 Service 儲存回饋，完成後由私有 BroadcastReceiver 顯示結果。外部分享方案因可能將任意回饋內容送給未指定第三方而遭自動審核拒絕，目前回饋保留在本機且排除備份。 |
+
+- 估算以往返直線距離折算交通時間，加入的休息點計入停留。預算檢查使用已知入場費及使用者填寫的交通預留額。未知線上景點票價與其他未填金額未計入。行程快照 v1 仍可讀取，含交通預留額時使用 v2。天氣維持查詢當下附近整點預報。
+- 新北市開放資料可免費使用，固定目錄在規劃工作階段快取，關鍵字與帳號留在裝置。公開 Nominatim 的共享限流及服務切換條件未具備。現有來源為 [新北市官方景點資料集](https://data.ntpc.gov.tw/datasets/b3a30a19-4b89-4da2-8d99-18200dc5dfde) 及 [三芝遊客中心](https://newtaipei.travel/zh-tw/attractions/detail/109609)。
+- 12/02 使用者初測 45 項單元測試全過，Pixel 8 API 35 可開啟與安裝執行 App，基本規劃及天氣有結果。此證據早於本輪修改。
+- 12/02 中段 Wrapper `:app:assembleDebug :app:testDebugUnitTest` 成功（49 秒），Debug APK 9,155,077 bytes，47 項 JVM 測試零失敗、零錯誤、零略過。另以 `-PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 成功（48 秒），已確認 APK 套件分別為 `com.example.wheretogo.qa`、`com.example.wheretogo.qa.test`。兩次均採單 worker 及 in-process Kotlin 編譯。啟用 QA 參數時 Debug 單元測試任務不可用，因此分兩次順序執行。
+- 12/02 主機 `py -V:Astral/CPython3.14.6 docs/Verify-SavedTripSql.py` 的 4 項測試均通過。修改的規劃 XML 可解析，`git diff --check` 通過。新北市景點 API 以 HTTPS 回傳 200，測得 509 筆。線上資料客戶端已提交 `bc0467f`，排序及休息點邏輯已提交 `2617d87`。
+- 12/02 中段在 Pixel 8 API 35 新安裝獨立 QA 套件，`am instrument -w` 執行套件識別、Room 遷移、會員資料庫和空表單點擊共 6 項，`OK (6 tests)`。遷移測試使用臨時資料庫。ADB 座標操作腳本受鍵盤和捲動影響，人工流程尚未驗收。一般 Debug 套件未安裝覆蓋。
+- 12/02 完整批次的 `:app:assembleDebug :app:testDebugUnitTest` 成功（59 秒），47 項 JVM 測試零失敗、零錯誤、零略過，Debug APK 9,161,222 bytes。另以 `-PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 成功（48 秒），QA 和測試 APK 已更新至獨立套件。
+- 12/02 完整批次的 `SprintFlowTest` 首次在 Pixel 8 啟動時中斷，instrumentation 回報程序結束，同時 Android system log 顯示多個系統程序因系統重啟而結束。未觀察到 App 例外堆疊，也未取得案例通過證據。裝置隨後恢復，主機連續檢查約 1.9 GB 可用 RAM，依專案門檻暫緩重跑。
+- 使用者已指示暫停裝置 QA。本次啟動的 Pixel 8 在桌面停留時已關閉，保留其既有資料與獨立 QA 套件。出發地、交通預算與導航備援批次僅執行低記憶體建構及單元測試。
+- 12/02 最新 `:app:assembleDebug :app:testDebugUnitTest` 成功（56 秒），51 項 JVM 測試零失敗、零錯誤、零略過。Debug APK 為 `app/build/outputs/apk/debug/app-debug.apk`（9,167,562 bytes）。同一低記憶體配置的 `-PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 成功（48 秒），兩個 QA APK 已保留在建構輸出。出發地篩選、預留交通費、快照相容與導航網址的邏輯已提交 `4278feb`。此輪未執行裝置測試。
+- App 整合與端到端測試程式完整保留在工作樹。合併暫存這批檔案的本機提交因包含尚未跑完的 Android QA 而遭自動審核拒絕。獨立驗證的資料、排序與預算邏輯已有本機提交。
+- 恢復裝置驗證時，在可用 RAM 達 2 GB 且確認目標為 Pixel 8 API 35 後，更新獨立 QA APK，再執行 `am instrument -w -e class com.example.wheretogo.SprintFlowTest,com.example.wheretogo.auth.SavedTripMigrationTest com.example.wheretogo.qa.test/androidx.test.runner.AndroidJUnitRunner`。接著驗證線上景點、交通預算、天氣、外部導航與完整展示操作。
+
 ## 1. 專案整體狀態與最近更新時間
 
 更新：2026-11-15（Asia/Taipei）。Android App 使用 Kotlin、XML、Room；依專案企畫書及 A～H UI 逐步實作。日常採 16 GB RAM 低記憶體模式，不啟動 Android Studio GUI 或模擬器。下表狀態分開記錄實作與各項驗證；**建構通過不等於完成驗收**。完整既有紀錄保存在 [歷史紀錄](DEVELOPMENT_HISTORY_2026-11-15.md)，其中舊下一步與舊 IDE 建議已由本檔和 AGENTS.md 取代。
