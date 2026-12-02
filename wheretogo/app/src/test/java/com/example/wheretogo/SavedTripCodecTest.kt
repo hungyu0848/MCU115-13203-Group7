@@ -27,11 +27,27 @@ class SavedTripCodecTest {
     @Test fun rejectsUnknownVersionsAndMalformedOrInconsistentSnapshots() {
         val valid = SavedTripCodec.encode(sample())
         assertThrows(IOException::class.java) { SavedTripCodec.decode("{}") }
+        assertThrows(IOException::class.java) { SavedTripCodec.decode(valid.replace("\"version\":1", "\"version\":9")) }
         assertThrows(IOException::class.java) { SavedTripCodec.decode(valid.replace("\"version\":1", "\"version\":2")) }
         assertThrows(IOException::class.java) { SavedTripCodec.decode(valid.replace("\"version\":1", "\"version\":1,\"unexpected\":true")) }
         assertThrows(IOException::class.java) { SavedTripCodec.decode(valid.replace("\"budgetTwd\":500", "\"budgetTwd\":1.5")) }
         assertThrows(IOException::class.java) { SavedTripCodec.decode(valid.replace("\"HALF_DAY\"", "\"UNKNOWN\"")) }
         assertThrows(IOException::class.java) { SavedTripCodec.decode(valid.replace("\"id\":\"b\"", "\"id\":\"a\"")) }
         assertThrows(IOException::class.java) { SavedTripCodec.decode(valid.replace("\"latitude\":25.1", "\"latitude\":91")) }
+    }
+
+    @Test fun retainsOptionalTransportCostAndReadsExistingSnapshots() {
+        val original = sample()
+        val oldPayload = SavedTripCodec.encode(original)
+        assertTrue(oldPayload.contains("\"version\":1"))
+        assertNull(SavedTripCodec.decode(oldPayload).conditions.transportCostTwd)
+        val revised = SavedTripSnapshot(original.conditions.copy(transportCostTwd = 90),
+            original.stops, original.estimate)
+        val payload = SavedTripCodec.encode(revised)
+        assertTrue(payload.contains("\"version\":2"))
+        assertEquals(revised.conditions, SavedTripCodec.decode(payload).conditions)
+        assertThrows(IOException::class.java) {
+            SavedTripCodec.decode(payload.replace("\"transportCostTwd\":90", "\"transportCostTwd\":-1"))
+        }
     }
 }

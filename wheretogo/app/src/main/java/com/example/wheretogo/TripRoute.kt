@@ -19,6 +19,7 @@ data class TripRoute(
     val admissionTwd: Long
 ) {
     val totalMinutes: Long get() = travelMinutes + visitMinutes
+    val knownCostTwd: Long get() = admissionTwd + (conditions.transportCostTwd ?: 0)
 }
 
 sealed class RouteResult {
@@ -50,7 +51,7 @@ object RoutePlanner {
         val route = TripRoute(conditions, ordered.toList(), distance, TravelEstimate.minutes(distance),
             ordered.sumOf { it.visitMinutes.toLong() }, ordered.sumOf { it.admissionTwd.toLong() })
         val minutesOver = (route.totalMinutes - conditions.availableTime.minutes).coerceAtLeast(0)
-        val budgetOver = (route.admissionTwd - conditions.budgetTwd).coerceAtLeast(0)
+        val budgetOver = (route.knownCostTwd - conditions.budgetTwd).coerceAtLeast(0)
         return if (minutesOver > 0 || budgetOver > 0) RouteResult.ExceedsLimits(route, minutesOver, budgetOver)
         else RouteResult.Ready(route)
     }

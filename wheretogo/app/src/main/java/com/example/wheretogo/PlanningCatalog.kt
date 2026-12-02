@@ -51,7 +51,7 @@ object PlanningCatalog {
     fun recommend(conditions: TripConditions, query: String = ""): List<LocalAttraction> =
         attractions.filter { spot ->
             distanceKm(conditions.departure, spot.location) > 0.05 &&
-                spot.admissionTwd <= conditions.budgetTwd &&
+                spot.admissionTwd <= conditions.admissionBudgetTwd &&
                 estimatedRoundTripMinutes(conditions.departure, spot) <= conditions.availableTime.minutes &&
                 (conditions.preferences.isEmpty() || spot.preferences.any { it in conditions.preferences }) &&
                 (query.isBlank() || spot.location.name.contains(query.trim(), true) || spot.address.contains(query.trim(), true))

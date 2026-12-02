@@ -5,6 +5,11 @@ import org.junit.Test
 import java.util.Locale
 
 class ExternalMapTest {
+    @Test fun browserDirectionsContainOnlyTheEncodedDestination() {
+        assertEquals("https://www.google.com/maps/dir/?api=1&destination=25.25%2C121.5",
+            ExternalMap.browserDirections(Departure("不傳景點名稱", 25.25, 121.5)))
+    }
+
     @Test fun coordinatesAreStableAcrossDeviceLocales() {
         val previous = Locale.getDefault()
         try {

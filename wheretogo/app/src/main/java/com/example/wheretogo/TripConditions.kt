@@ -23,11 +23,15 @@ data class TripConditions(
     val availableTime: AvailableTime,
     val budgetTwd: Int,
     // Empty preferences mean mixed recommendations, matching the approved UI.
-    val preferences: Set<PlacePreference> = emptySet()
+    val preferences: Set<PlacePreference> = emptySet(),
+    val transportCostTwd: Int? = null
 ) {
     init {
         require(budgetTwd >= 0) { "Budget cannot be negative" }
+        require(transportCostTwd == null || transportCostTwd >= 0) { "Transport cost cannot be negative" }
     }
+
+    val admissionBudgetTwd: Int get() = budgetTwd - (transportCostTwd ?: 0)
 }
 
 object ConditionsInput {

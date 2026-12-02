@@ -61,4 +61,14 @@ class RoutePlannerTest {
         assertThrows(IllegalArgumentException::class.java) { stop.copy(admissionTwd = -1) }
         assertThrows(IllegalArgumentException::class.java) { RoutePlanner.arrange(conditions(), listOf(stop, stop)) }
     }
+
+    @Test fun reservedTransportAndAdmissionShareTheSameBudget() {
+        val conditions = conditions(budget = 100).copy(transportCostTwd = 80)
+        val stop = PlanningCatalog.attractions.first().copy(admissionTwd = 30)
+        assertEquals(20, conditions.admissionBudgetTwd)
+        val result = RoutePlanner.arrange(conditions, listOf(stop)) as RouteResult.ExceedsLimits
+        assertEquals(10L, result.budgetOver)
+        assertEquals(110L, result.route.knownCostTwd)
+        assertEquals(30L, result.route.admissionTwd)
+    }
 }

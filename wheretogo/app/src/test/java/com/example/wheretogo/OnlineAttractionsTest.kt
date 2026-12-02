@@ -21,4 +21,12 @@ class OnlineAttractionsTest {
             Departure("淡水", 25.17, 121.44)).single().id)
         assertTrue(OnlineAttractions.search(data, "", data.first().location).isEmpty())
     }
+
+    @Test fun officialDepartureSearchMatchesAddressAndPrioritizesExactName() {
+        val related = PlanningCatalog.attractions.first().copy(id = "ntpc:related",
+            location = Departure("三芝遊客中心公車站", 25.24, 121.5), address = "新北市三芝區")
+        val exact = related.copy(id = "ntpc:exact", location = related.location.copy(name = "三芝遊客中心"))
+        assertEquals(listOf(exact, related), OnlineAttractions.departures(listOf(related, exact), "三芝遊客中心"))
+        assertEquals(setOf(exact, related), OnlineAttractions.departures(listOf(related, exact), "三芝區").toSet())
+    }
 }

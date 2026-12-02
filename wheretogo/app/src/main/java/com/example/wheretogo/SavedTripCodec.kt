@@ -8,16 +8,19 @@ import java.io.IOException
 
 /** Versioned snapshot payload. Account ownership belongs in the database, not this JSON. */
 object SavedTripCodec {
-    private const val VERSION = 1
+    private const val BASE_VERSION = 1
+    private const val TRANSPORT_VERSION = 2
 
     fun encode(snapshot: SavedTripSnapshot): String {
         val root = JsonObject()
-        root.addProperty("version", VERSION)
+        val transportCost = snapshot.conditions.transportCostTwd
+        root.addProperty("version", if (transportCost == null) BASE_VERSION else TRANSPORT_VERSION)
         root.add("conditions", JsonObject().apply {
             add("departure", location(snapshot.conditions.departure))
             addProperty("availableTime", snapshot.conditions.availableTime.name)
             addProperty("budgetTwd", snapshot.conditions.budgetTwd)
             add("preferences", preferences(snapshot.conditions.preferences))
+            if (transportCost != null) addProperty("transportCostTwd", transportCost)
         })
         root.add("stops", JsonArray().apply {
             snapshot.stops.forEach { stop -> add(JsonObject().apply {
@@ -43,14 +46,23 @@ object SavedTripCodec {
     fun decode(json: String): SavedTripSnapshot = try {
         val root = JsonParser.parseString(json).asJsonObject
         requireKeys(root, "version", "conditions", "stops", "estimate")
-        require(number(root, "version").intValueExact() == VERSION) { "Unsupported snapshot version" }
+        val version = number(root, "version").intValueExact()
+        require(version == BASE_VERSION || version == TRANSPORT_VERSION) { "Unsupported snapshot version" }
         val conditions = root.getAsJsonObject("conditions")
-        requireKeys(conditions, "departure", "availableTime", "budgetTwd", "preferences")
+        val fields = arrayOf("departure", "availableTime", "budgetTwd", "preferences")
+        val transportCost = if (version == BASE_VERSION) {
+            requireKeys(conditions, *fields)
+            null
+        } else {
+            requireKeys(conditions, *fields, "transportCostTwd")
+            number(conditions, "transportCostTwd").intValueExact()
+        }
         val tripConditions = TripConditions(
             readLocation(conditions.getAsJsonObject("departure")),
             AvailableTime.valueOf(string(conditions, "availableTime")),
             number(conditions, "budgetTwd").intValueExact(),
-            readPreferences(conditions.getAsJsonArray("preferences"))
+            readPreferences(conditions.getAsJsonArray("preferences")),
+            transportCost
         )
         val stops = root.getAsJsonArray("stops").map { element ->
             val stop = element.asJsonObject

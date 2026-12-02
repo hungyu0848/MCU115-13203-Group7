@@ -52,11 +52,8 @@ internal object OnlineAttractions {
     }
 
     fun search(catalogue: List<LocalAttraction>, query: String, origin: Departure): List<LocalAttraction> {
-        val keyword = query.trim()
-        if (keyword.isEmpty()) return emptyList()
         val local = PlanningCatalog.attractions
-        return catalogue.asSequence()
-            .filter { it.location.name.contains(keyword, true) || it.address.contains(keyword, true) }
+        return matching(catalogue, query)
             .filter { spot -> local.none { it.location.name == spot.location.name } }
             .map { it to PlanningCatalog.distanceKm(origin, it.location) }
             .filter { (_, distance) -> distance > 0.05 }
@@ -64,5 +61,21 @@ internal object OnlineAttractions {
             .take(20)
             .map { it.first }
             .toList()
+    }
+
+    fun departures(catalogue: List<LocalAttraction>, query: String): List<LocalAttraction> {
+        val keyword = query.trim()
+        return matching(catalogue, keyword)
+            .sortedWith(compareByDescending<LocalAttraction> { it.location.name.equals(keyword, true) }
+                .thenBy { it.location.name }.thenBy { it.id })
+            .take(12)
+            .toList()
+    }
+
+    private fun matching(catalogue: List<LocalAttraction>, query: String): Sequence<LocalAttraction> {
+        val keyword = query.trim()
+        if (keyword.isEmpty()) return emptySequence()
+        return catalogue.asSequence()
+            .filter { it.location.name.contains(keyword, true) || it.address.contains(keyword, true) }
     }
 }
