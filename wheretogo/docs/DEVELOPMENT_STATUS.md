@@ -1,5 +1,13 @@
 # 《今天去哪？》開發進度
 
+## 2026-12-03 期末課程合規補強
+
+- 七項課程元件原始碼複審均有正式接入。`FeedbackService` 寫入 Room 後發出套件內廣播，`ProfileFeedbackModel` 在 20 秒後保留待確認請求並接受遲到結果。`SavedTripProvider` 仍由「我的行程」透過 `ContentResolver` 查閱。登入及規劃保留文字輸入、實際按鈕和可展開的 Material 出發地下拉選單。行程及回饋確認寫入後共用 `CompletionAnimation` 的原生 ViewPropertyAnimator。ViewModel 每次成功只消費一次動畫，系統關閉動畫時只顯示確認文字，畫面停止時取消動畫並復原外觀。
+- OSM 著作權署名及連結置於底圖框內。個人中心提供交通部觀光署與新北市政府觀光旅遊局的資料集名稱、修訂日或上架年份，以及授權連結。沿用新北市 JSON 線上搜尋，並標示與北台灣內建目錄不同的涵蓋範圍。企畫書原列 Nominatim 及選用 Overpass，現行差異見 [規劃資料來源](PLANNING_DATA_SOURCES.md)。
+- 另從內建目錄加入極東公園、東港榕樹公園、南方澳遊客中心三個候選，保留三芝遊客中心。在符合時間、預算、距離與可判讀營業時間時提供途中建議，須點選加入。自動排程成功與既有行程更新成功新增 `auto_arrange_route`、`update_trip` 使用事件。沿用現有資料庫與遷移。
+- 低記憶體驗證於 4,615 MiB 可用 RAM 下順序執行，使用 `--no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process`。`':app:testDebugUnitTest' --tests 'com.example.wheretogo.RestAreaTest' ':app:assembleDebug'` 成功（62 秒），實際跑 2 項休息點測試，零失敗、錯誤或略過。第一次呼叫的 PowerShell 參數未引用而在任務解析時停止，修正引號後通過。XML 解析及 `git diff --check` 通過。Debug APK `app/build/outputs/apk/debug/app-debug.apk`，版本 2.0／2，9,403,667 bytes。休息點模型與測試本機提交 `edb1206`；與既有未提交功能共用的整合檔保留於工作樹。
+- 裝置驗收仍暫停，未啟動模擬器或重建既有 QA APK。恢復後先以獨立 QA 套件驗證兩處成功動畫與停用動畫、回饋延遲及 Room 寫入、OSM 署名與授權連結，再檢查線上與離線範圍、不加入或加入休息點的路線、事件寫入及 A～F 展示流程。新北市資料取代企畫書原列搜尋服務的說明需納入簡報。
+
 ## 2026-12-03 V2.0 接續
 
 12/02 最後一輪在 Codex 關閉時中斷，Gradle 未留下成功結束紀錄，接續時確認輸出仍為上一版。已依原規格保留工作樹和 2 GB 可用 RAM 門檻。
