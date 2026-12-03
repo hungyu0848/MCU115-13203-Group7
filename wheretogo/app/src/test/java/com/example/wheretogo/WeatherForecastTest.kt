@@ -53,4 +53,12 @@ class WeatherForecastTest {
             assertThrows(IllegalArgumentException::class.java) { WeatherForecast.requestUrl(Double.NaN, 0.0) }
         } finally { java.util.Locale.setDefault(prior) }
     }
+
+    @Test fun reselectsTheTargetHourFromTheSameForecastAndKeepsWindOptional() {
+        val series = json.replace("\"weather_code\"", "\"wind_speed_10m\":[12.4,null,19.0],\"weather_code\"")
+        assertEquals(12.4, WeatherForecast.parseNearest(series, 3700).windKmh ?: -1.0, .001)
+        assertNull(WeatherForecast.parseNearest(series, 7200).windKmh)
+        assertEquals(19.0, WeatherForecast.parseNearest(series, 10700).windKmh ?: -1.0, .001)
+        assertThrows(IOException::class.java) { WeatherForecast.parseNearest(series, 86400) }
+    }
 }

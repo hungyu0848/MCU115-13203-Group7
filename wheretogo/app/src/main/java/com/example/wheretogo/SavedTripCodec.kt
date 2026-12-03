@@ -4,23 +4,39 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.Gson
 import java.io.IOException
 
 /** Versioned snapshot payload. Account ownership belongs in the database, not this JSON. */
 object SavedTripCodec {
     private const val BASE_VERSION = 1
     private const val TRANSPORT_VERSION = 2
+    private const val TIMED_VERSION = 3
+    private val gson = Gson()
 
     fun encode(snapshot: SavedTripSnapshot): String {
         val root = JsonObject()
         val transportCost = snapshot.conditions.transportCostTwd
-        root.addProperty("version", if (transportCost == null) BASE_VERSION else TRANSPORT_VERSION)
+        val timed = snapshot.outboundOnly || snapshot.title.isNotEmpty() || snapshot.conditions.departureEpochSeconds != null ||
+            snapshot.conditions.mealCostTwd != null || snapshot.stops.any { !it.feeKnown || it.details != null }
+        root.addProperty("version", if (timed) TIMED_VERSION else if (transportCost == null) BASE_VERSION else TRANSPORT_VERSION)
+        if (timed) {
+            root.addProperty("title", snapshot.title)
+            root.addProperty("outboundOnly", snapshot.outboundOnly)
+            snapshot.legTravelMinutes?.let { legs ->
+                root.add("legTravelMinutes", JsonArray().apply { legs.forEach { add(it) } })
+            }
+        }
         root.add("conditions", JsonObject().apply {
             add("departure", location(snapshot.conditions.departure))
             addProperty("availableTime", snapshot.conditions.availableTime.name)
             addProperty("budgetTwd", snapshot.conditions.budgetTwd)
             add("preferences", preferences(snapshot.conditions.preferences))
-            if (transportCost != null) addProperty("transportCostTwd", transportCost)
+            if (transportCost != null || timed) addProperty("transportCostTwd", transportCost)
+            if (timed) {
+                addProperty("departureEpochSeconds", snapshot.conditions.departureEpochSeconds)
+                addProperty("mealCostTwd", snapshot.conditions.mealCostTwd)
+            }
         })
         root.add("stops", JsonArray().apply {
             snapshot.stops.forEach { stop -> add(JsonObject().apply {
@@ -31,6 +47,10 @@ object SavedTripCodec {
                 addProperty("visitMinutes", stop.visitMinutes)
                 addProperty("admissionTwd", stop.admissionTwd)
                 addProperty("sourceUrl", stop.sourceUrl)
+                if (timed) {
+                    addProperty("feeKnown", stop.feeKnown)
+                    add("details", gson.toJsonTree(stop.details))
+                }
             }) }
         })
         root.add("estimate", JsonObject().apply {
@@ -45,39 +65,59 @@ object SavedTripCodec {
 
     fun decode(json: String): SavedTripSnapshot = try {
         val root = JsonParser.parseString(json).asJsonObject
-        requireKeys(root, "version", "conditions", "stops", "estimate")
         val version = number(root, "version").intValueExact()
-        require(version == BASE_VERSION || version == TRANSPORT_VERSION) { "Unsupported snapshot version" }
+        require(version in BASE_VERSION..TIMED_VERSION) { "Unsupported snapshot version" }
+        val timed = version == TIMED_VERSION
+        val rootFields = arrayOf("version", "conditions", "stops", "estimate")
+        when {
+            timed && root.has("legTravelMinutes") -> requireKeys(root, *rootFields, "title", "outboundOnly", "legTravelMinutes")
+            timed -> requireKeys(root, *rootFields, "title", "outboundOnly")
+            else -> requireKeys(root, *rootFields)
+        }
         val conditions = root.getAsJsonObject("conditions")
         val fields = arrayOf("departure", "availableTime", "budgetTwd", "preferences")
         val transportCost = if (version == BASE_VERSION) {
             requireKeys(conditions, *fields)
             null
-        } else {
+        } else if (!timed) {
             requireKeys(conditions, *fields, "transportCostTwd")
             number(conditions, "transportCostTwd").intValueExact()
+        } else {
+            requireKeys(conditions, *fields, "transportCostTwd", "departureEpochSeconds", "mealCostTwd")
+            nullableNumber(conditions, "transportCostTwd")?.intValueExact()
         }
         val tripConditions = TripConditions(
             readLocation(conditions.getAsJsonObject("departure")),
             AvailableTime.valueOf(string(conditions, "availableTime")),
             number(conditions, "budgetTwd").intValueExact(),
             readPreferences(conditions.getAsJsonArray("preferences")),
-            transportCost
+            transportCost,
+            if (timed) nullableNumber(conditions, "departureEpochSeconds")?.longValueExact() else null,
+            if (timed) nullableNumber(conditions, "mealCostTwd")?.intValueExact() else null
         )
         val stops = root.getAsJsonArray("stops").map { element ->
             val stop = element.asJsonObject
-            requireKeys(stop, "id", "location", "address", "preferences", "visitMinutes", "admissionTwd", "sourceUrl")
-            LocalAttraction(string(stop, "id"), readLocation(stop.getAsJsonObject("location")),
+            val stopFields = arrayOf("id", "location", "address", "preferences", "visitMinutes", "admissionTwd", "sourceUrl")
+            if (timed) requireKeys(stop, *stopFields, "feeKnown", "details") else requireKeys(stop, *stopFields)
+            val id = string(stop, "id")
+            LocalAttraction(id, readLocation(stop.getAsJsonObject("location")),
                 string(stop, "address"), readPreferences(stop.getAsJsonArray("preferences")),
                 number(stop, "visitMinutes").intValueExact(), number(stop, "admissionTwd").intValueExact(),
-                string(stop, "sourceUrl"))
+                string(stop, "sourceUrl"),
+                if (timed) boolean(stop, "feeKnown") else !id.startsWith(OnlineAttractions.PREFIX),
+                if (timed) gson.fromJson(stop.get("details"), AttractionDetails::class.java) else null)
         }
         val estimate = root.getAsJsonObject("estimate")
         requireKeys(estimate, "straightDistanceKm", "travelMinutes", "visitMinutes", "admissionTwd", "methodDescription")
         SavedTripSnapshot(tripConditions, stops, SavedRouteEstimate(
             number(estimate, "straightDistanceKm").toDouble(), number(estimate, "travelMinutes").longValueExact(),
             number(estimate, "visitMinutes").longValueExact(), number(estimate, "admissionTwd").longValueExact(),
-            string(estimate, "methodDescription")))
+            string(estimate, "methodDescription")), if (timed) string(root, "title") else "",
+            timed && boolean(root, "outboundOnly"),
+            if (timed) root.getAsJsonArray("legTravelMinutes")?.map { item ->
+                require(item.isJsonPrimitive && item.asJsonPrimitive.isNumber)
+                item.asBigDecimal.longValueExact()
+            } else null)
     } catch (e: Exception) {
         throw IOException("Invalid or unsupported saved trip snapshot", e)
     }
@@ -118,5 +158,14 @@ object SavedTripCodec {
         val element = requireNotNull(value.get(key))
         require(element.isJsonPrimitive && element.asJsonPrimitive.isNumber)
         return element.asBigDecimal
+    }
+
+    private fun nullableNumber(value: JsonObject, key: String) =
+        if (value.get(key).isJsonNull) null else number(value, key)
+
+    private fun boolean(value: JsonObject, key: String): Boolean {
+        val element = value.get(key)
+        require(element.isJsonPrimitive && element.asJsonPrimitive.isBoolean)
+        return element.asBoolean
     }
 }

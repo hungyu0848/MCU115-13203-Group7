@@ -17,7 +17,7 @@ class RestAreaTest {
         assertEquals(stops.toSet() + RestArea.stop, suggestion.stops.toSet())
         assertEquals(baseline.visitMinutes + RestArea.stop.visitMinutes, suggestion.visitMinutes)
         val shortTrip = (RoutePlanner.arrange(halfDay.copy(availableTime = AvailableTime.TWO_HOURS),
-            stops) as RouteResult.Ready).route
+            listOf(stops.first().copy(visitMinutes = (120 - baseline.travelMinutes).toInt()))) as RouteResult.Ready).route
         assertNull(RestArea.suggest(shortTrip))
         assertNull(RestArea.suggest(suggestion))
     }

@@ -43,7 +43,7 @@ internal object OnlineAttractions {
                 if (id.isEmpty() || name.isEmpty() || lat == null || lat !in -90.0..90.0 ||
                     lon == null || lon !in -180.0..180.0 || (lat == 0.0 && lon == 0.0)) continue
                 spots += LocalAttraction(PREFIX + id, Departure(name, lat, lon), field("Add"),
-                    emptySet(), VISIT_MINUTES, 0, SOURCE)
+                    emptySet(), VISIT_MINUTES, 0, SOURCE, feeKnown = false)
             }
             json.endArray()
         }

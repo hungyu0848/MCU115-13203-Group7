@@ -10,14 +10,16 @@ class PlanningCatalogTest {
         val conditions = TripConditions(start, AvailableTime.HALF_DAY, 500,
             setOf(PlacePreference.NATURE, PlacePreference.PHOTOGRAPHY))
         val results = PlanningCatalog.recommend(conditions)
-        assertEquals(listOf("qianshui", "baisha", "fugui"), results.map { it.id })
+        // Full preference match and a verified fee improve the score.
+        assertEquals(listOf("fugui", "qianshui", "baisha"), results.map { it.id })
         assertTrue(results.all { it.sourceUrl.startsWith("https://newtaipei.travel/") })
     }
 
     @Test fun timeLimitActuallyExcludesDistantStopsAndNoPreferenceAllowsMixedResults() {
         val results = PlanningCatalog.recommend(TripConditions(start, AvailableTime.TWO_HOURS, 0))
-        // Even the nearest 60-minute stop exceeds 120 minutes with this round-trip estimate.
-        assertTrue(results.isEmpty())
+        assertTrue(results.any { it.id == "qianshui" })
+        assertFalse(results.any { it.id == "fugui" })
+        assertTrue(results.all { PlanningCatalog.estimatedVisitMinutes(start, it) <= 120 })
     }
 
     @Test fun unmatchedPreferenceAndUnknownQueryReturnEmptyRatherThanFakeResults() {

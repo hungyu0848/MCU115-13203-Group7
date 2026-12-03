@@ -11,7 +11,8 @@ data class HourlyWeather(
     val timeZone: String,
     val temperatureC: Double?,
     val condition: WeatherCondition,
-    val precipitationProbability: Int?
+    val precipitationProbability: Int?,
+    val windKmh: Double? = null
 )
 
 /** Open-Meteo forecast values are hourly model estimates, not observations. */
@@ -20,7 +21,8 @@ object WeatherForecast {
         require(latitude.isFinite() && latitude in -90.0..90.0)
         require(longitude.isFinite() && longitude in -180.0..180.0)
         return "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
-            "&hourly=temperature_2m,weather_code,precipitation_probability&timeformat=unixtime&timezone=auto&forecast_days=2"
+            "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m" +
+            "&timeformat=unixtime&timezone=auto&forecast_days=16&wind_speed_unit=kmh"
     }
 
     /** Return the nearest supplied hour, but never substitute an out-of-range forecast. */
@@ -34,7 +36,8 @@ object WeatherForecast {
             val temperatures = hourly.get("temperature_2m")?.takeUnless { it.isJsonNull }?.asJsonArray
             val codes = hourly.get("weather_code")?.takeUnless { it.isJsonNull }?.asJsonArray
             val probabilities = hourly.get("precipitation_probability")?.takeUnless { it.isJsonNull }?.asJsonArray
-            require(times.size() > 0 && listOfNotNull(temperatures, codes, probabilities).all { it.size() == times.size() })
+            val winds = hourly.get("wind_speed_10m")?.takeUnless { it.isJsonNull }?.asJsonArray
+            require(times.size() > 0 && listOfNotNull(temperatures, codes, probabilities, winds).all { it.size() == times.size() })
             val epochs = times.map { it.asBigDecimal.longValueExact() }
             require(epochs.all { it in 0..253402300799L })
             require(epochs.zipWithNext().all { (a, b) -> a < b })
@@ -45,16 +48,22 @@ object WeatherForecast {
             val temp = temperatures?.get(index)?.takeUnless { it.isJsonNull }?.asDouble
             val probability = probabilities?.get(index)?.takeUnless { it.isJsonNull }?.asBigDecimal?.intValueExact()
             val code = codes?.get(index)?.takeUnless { it.isJsonNull }?.asBigDecimal?.intValueExact()
+            val wind = winds?.get(index)?.takeUnless { it.isJsonNull }?.asDouble
             require(temp == null || temp.isFinite())
             require(probability == null || probability in 0..100)
+            require(wind == null || wind.isFinite() && wind >= 0)
             return HourlyWeather(epochs[index], zone, temp,
-                code?.let(WeatherCondition::fromWmoCode) ?: WeatherCondition.UNKNOWN, probability)
+                code?.let(WeatherCondition::fromWmoCode) ?: WeatherCondition.UNKNOWN, probability, wind)
         } catch (e: Exception) {
             throw IOException("Invalid or unavailable weather forecast", e)
         }
     }
 
     fun fetch(latitude: Double, longitude: Double, targetEpochSeconds: Long): HourlyWeather {
+        return parseNearest(fetchSeries(latitude, longitude), targetEpochSeconds)
+    }
+
+    fun fetchSeries(latitude: Double, longitude: Double): String {
         val connection = URL(requestUrl(latitude, longitude)).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 5000
@@ -72,7 +81,7 @@ object WeatherForecast {
                 }
                 result.toString()
             }
-            return parseNearest(body, targetEpochSeconds)
+            return body
         } finally { connection.disconnect() }
     }
 }

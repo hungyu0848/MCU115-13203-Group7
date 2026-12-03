@@ -15,8 +15,15 @@ internal object RestArea {
         val points = listOf(route.conditions.departure) + route.stops.map { it.location }
         if (points.any { PlanningCatalog.distanceKm(it, stop.location) < 0.25 }) return null
         if (points.none { PlanningCatalog.distanceKm(it, stop.location) <= 8 }) return null
-        val candidate = RoutePlanner.arrange(route.conditions, route.stops + stop) as? RouteResult.Ready
-            ?: return null
-        return candidate.route.takeIf { it.travelMinutes - route.travelMinutes <= 15 }
+        return (0..route.stops.size).mapNotNull { index ->
+            val withRest = route.stops.toMutableList().apply { add(index, stop) }
+            (RoutePlanner.inOrder(route.conditions, withRest) as? RouteResult.Ready)?.route
+        }.filter { candidate ->
+            val arrivals = candidate.arrivals()
+            candidate.travelMinutes - route.travelMinutes <= 15 &&
+                candidate.stops.withIndex().none { (index, spot) ->
+                    TripClock.isOpen(spot, arrivals.getOrNull(index)) == false
+                }
+        }.minByOrNull { it.travelMinutes }
     }
 }

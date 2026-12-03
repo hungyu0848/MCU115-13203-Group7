@@ -24,14 +24,19 @@ data class TripConditions(
     val budgetTwd: Int,
     // Empty preferences mean mixed recommendations, matching the approved UI.
     val preferences: Set<PlacePreference> = emptySet(),
-    val transportCostTwd: Int? = null
+    val transportCostTwd: Int? = null,
+    val departureEpochSeconds: Long? = null,
+    val mealCostTwd: Int? = null
 ) {
     init {
         require(budgetTwd >= 0) { "Budget cannot be negative" }
         require(transportCostTwd == null || transportCostTwd >= 0) { "Transport cost cannot be negative" }
+        require(mealCostTwd == null || mealCostTwd >= 0) { "Meal cost cannot be negative" }
+        require(departureEpochSeconds == null || departureEpochSeconds in 0L..253402271999L)
     }
 
-    val admissionBudgetTwd: Int get() = budgetTwd - (transportCostTwd ?: 0)
+    val fixedCostTwd: Long get() = (transportCostTwd ?: 0).toLong() + (mealCostTwd ?: 0)
+    val admissionBudgetTwd: Long get() = budgetTwd - fixedCostTwd
 }
 
 object ConditionsInput {
