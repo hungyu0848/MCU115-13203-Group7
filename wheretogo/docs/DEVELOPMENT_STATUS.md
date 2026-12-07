@@ -4,7 +4,9 @@
 
 - 使用者回報改版前核心功能已操作通過。工作樹包含既有 V2.0 整合修改，改版以該工作樹為基準。原始碼核對 Activity、輸入框、按鈕、出發地下拉選單、回饋 Service／BroadcastReceiver、我的行程 ContentProvider、成功動畫及 Room 操作與頁面停留紀錄。
 - 改版前於可用 4,646 MiB RAM、確認既有 Gradle Daemon 閒置後，以 AGENTS.md 的 JBR／Wrapper 加 `--offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug :app:testDebugUnitTest` 建構成功（38 秒）。56 項 JVM 測試全部通過，Debug APK 7,981,855 bytes。ADB 無連線裝置，冷啟動、滑動及記憶體的裝置基準待測。XML 靜態基準（節點數／最大深度，未展開 include）：登入 18／5、首頁 13／4、規劃 69／6、個人中心 16／4、路線 32／3。
-- 共用 Material 3 配色、間距、文字、按鈕、欄位、卡片、警示與路線向量資源，` :app:assembleDebug` 成功（50 秒）。下一階段將資源應用至會員與行程流程。
+- 共用 Material 3 配色、間距、文字、按鈕、欄位、卡片、警示與路線向量資源，`:app:assembleDebug` 成功（50 秒），本機提交 `1018752`。
+- 八個頁面的改版已接到既有操作。會員欄位加入即時提示，首頁最多顯示三筆當前帳號最近儲存的行程，沿用 ContentProvider 開啟詳情。規劃加入三步驟、可收合選填區及固定操作列，路線加入摘要、警示與時間軸。行程清單顯示日期、出發地、估算時間及站點數。個人中心分組呈現帳號、回饋及資料來源。共用系統安全區與 IME padding。
+- 頁面階段執行 `:app:assembleDebug :app:testDebugUnitTest`。首次測試編譯發現新 DAO 方法需同步更新測試替身，補齊後建構成功（46 秒），56 項 JVM 測試通過。XML 解析、單檔重複 ID 及 Git 空白檢查通過。涉及既有未提交的 V2.0 會員、規劃、路線與 Room 整合檔留在工作樹。下一階段重用景點畫面、降低地圖與排程重複工作並集中回歸。
 
 ## 2026-12-03 期末課程合規補強
 
