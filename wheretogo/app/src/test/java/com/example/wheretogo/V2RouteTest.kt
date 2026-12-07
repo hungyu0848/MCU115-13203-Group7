@@ -32,6 +32,7 @@ class V2RouteTest {
         assertTrue(result.totalMinutes <= 120)
         assertEquals(85L, result.knownCostTwd)
         assertTrue(result.stops.any { !it.feeKnown })
+        assertEquals((RoutePlanner.inOrder(conditions, result.stops) as RouteResult.Ready).route, result)
     }
 
     @Test fun timedSnapshotPersistsOrderAndUnknownCostAndNavigationKeepsAllStops() {

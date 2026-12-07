@@ -61,8 +61,7 @@ object RoutePlanner {
             distance += km
             StopTiming(TravelEstimate.minutes(km), stop.visitMinutes.toLong())
         }
-        val route = TripRoute(conditions, ordered.toList(), distance, timings.sumOf { it.travelMinutes },
-            timings.sumOf { it.visitMinutes }, ordered.filter { it.feeKnown }.sumOf { it.admissionTwd.toLong() }, timings)
+        val route = buildRoute(conditions, ordered, distance, timings)
         val minutesOver = (route.totalMinutes - conditions.availableTime.minutes).coerceAtLeast(0)
         val budgetOver = (route.knownCostTwd - conditions.budgetTwd).coerceAtLeast(0)
         return if (minutesOver > 0 || budgetOver > 0) RouteResult.ExceedsLimits(route, minutesOver, budgetOver)
@@ -72,26 +71,43 @@ object RoutePlanner {
     fun automatic(conditions: TripConditions, candidates: List<LocalAttraction>): TripRoute? {
         val remaining = PlanningCatalog.recommend(conditions, catalogue = candidates).toMutableList()
         val chosen = mutableListOf<LocalAttraction>()
-        var result: TripRoute? = null
+        val timings = mutableListOf<StopTiming>()
+        var origin = conditions.departure
+        var elapsed = 0L
+        var knownCost = conditions.fixedCostTwd
+        var distance = 0.0
         while (remaining.isNotEmpty()) {
-            val origin = chosen.lastOrNull()?.location ?: conditions.departure
-            val elapsed = result?.totalMinutes ?: 0L
-            val knownCost = result?.knownCostTwd ?: conditions.fixedCostTwd
-            val next = remaining.asSequence()
-                .mapIndexed { index, spot -> Triple(spot, PlanningCatalog.distanceKm(origin, spot.location), index) }
-                .filter { (spot, distance) ->
-                    val travel = TravelEstimate.minutes(distance)
-                    elapsed + travel + spot.visitMinutes <= conditions.availableTime.minutes &&
-                        knownCost + (if (spot.feeKnown) spot.admissionTwd else 0) <= conditions.budgetTwd &&
-                        TripClock.isOpen(spot, conditions.departureEpochSeconds?.plus((elapsed + travel) * 60)) != false
-                }
-                .minWithOrNull(compareBy<Triple<LocalAttraction, Double, Int>> {
-                    if (chosen.isEmpty()) it.third.toDouble() else it.second
-                }.thenBy { it.third })?.first ?: break
+            var bestIndex = -1
+            var bestDistance = Double.POSITIVE_INFINITY
+            var bestTravel = 0L
+            for ((index, spot) in remaining.withIndex()) {
+                if (knownCost + (if (spot.feeKnown) spot.admissionTwd else 0) > conditions.budgetTwd) continue
+                val km = PlanningCatalog.distanceKm(origin, spot.location)
+                if (km >= bestDistance) continue
+                val travel = TravelEstimate.minutes(km)
+                if (elapsed + travel + spot.visitMinutes > conditions.availableTime.minutes ||
+                    TripClock.isOpen(spot, conditions.departureEpochSeconds?.plus((elapsed + travel) * 60)) == false) continue
+                bestIndex = index
+                bestDistance = km
+                bestTravel = travel
+                // The first stop follows recommendation rank. Later stops use nearest feasible distance.
+                if (chosen.isEmpty()) break
+            }
+            if (bestIndex < 0) break
+            val next = remaining.removeAt(bestIndex)
+            require(chosen.none { it.id == next.id }) { "Duplicate stop IDs" }
             chosen.add(next)
-            remaining.remove(next)
-            result = (inOrder(conditions, chosen) as? RouteResult.Ready)?.route ?: break
+            timings.add(StopTiming(bestTravel, next.visitMinutes.toLong()))
+            origin = next.location
+            elapsed += bestTravel + next.visitMinutes
+            distance += bestDistance
+            if (next.feeKnown) knownCost += next.admissionTwd
         }
-        return result
+        return if (chosen.isEmpty()) null else buildRoute(conditions, chosen, distance, timings)
     }
+
+    private fun buildRoute(conditions: TripConditions, stops: List<LocalAttraction>, distance: Double,
+                           timings: List<StopTiming>): TripRoute =
+        TripRoute(conditions, stops.toList(), distance, timings.sumOf { it.travelMinutes },
+            timings.sumOf { it.visitMinutes }, stops.sumOf { if (it.feeKnown) it.admissionTwd.toLong() else 0L }, timings)
 }
