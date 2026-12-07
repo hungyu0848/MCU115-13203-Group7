@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="travel_primary">#087EA4</color>
+    <color name="travel_deep_blue">#163B4D</color>
+    <color name="travel_secondary_container">#E1F1F5</color>
+    <color name="travel_background">#F5F7F9</color>
+    <color name="travel_surface">#FFFFFF</color>
+    <color name="travel_secondary_text">#64748B</color>
+    <color name="travel_warning">#D97706</color>
+    <color name="travel_warning_container">#FFF3DF</color>
+    <color name="travel_outline">#D8E1E8</color>
+
+    <dimen name="travel_space_small">8dp</dimen>
+    <dimen name="travel_space_medium">16dp</dimen>
+    <dimen name="travel_space_large">24dp</dimen>
+    <dimen name="travel_touch_target">48dp</dimen>
+    <dimen name="travel_primary_target">56dp</dimen>
+    <dimen name="travel_card_radius">16dp</dimen>
+
+    <style name="TextAppearance.WhereToGo.Title" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textColor">@color/travel_deep_blue</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.WhereToGo.Section" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textColor">@color/travel_deep_blue</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.WhereToGo.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/travel_deep_blue</item>
+    </style>
+    <style name="TextAppearance.WhereToGo.Supporting" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/travel_secondary_text</item>
+    </style>
+
+    <style name="Widget.WhereToGo.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">@dimen/travel_primary_target</item>
+        <item name="cornerRadius">@dimen/travel_card_radius</item>
+    </style>
+    <style name="Widget.WhereToGo.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">@dimen/travel_touch_target</item>
+        <item name="cornerRadius">@dimen/travel_card_radius</item>
+    </style>
+    <style name="Widget.WhereToGo.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">@dimen/travel_touch_target</item>
+    </style>
+    <style name="Widget.WhereToGo.Field" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.WhereToGo.Card</item>
+    </style>
+    <style name="Widget.WhereToGo.Field.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.WhereToGo.Card</item>
+    </style>
+    <style name="ShapeAppearance.WhereToGo.Card" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/travel_card_radius</item>
+    </style>
+</resources>

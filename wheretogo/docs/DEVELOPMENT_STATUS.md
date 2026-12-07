@@ -1,5 +1,11 @@
 # 《今天去哪？》開發進度
 
+## 2026-12-07 V2.1 介面與效能基準
+
+- 使用者回報改版前核心功能已操作通過。工作樹包含既有 V2.0 整合修改，改版以該工作樹為基準。原始碼核對 Activity、輸入框、按鈕、出發地下拉選單、回饋 Service／BroadcastReceiver、我的行程 ContentProvider、成功動畫及 Room 操作與頁面停留紀錄。
+- 改版前於可用 4,646 MiB RAM、確認既有 Gradle Daemon 閒置後，以 AGENTS.md 的 JBR／Wrapper 加 `--offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug :app:testDebugUnitTest` 建構成功（38 秒）。56 項 JVM 測試全部通過，Debug APK 7,981,855 bytes。ADB 無連線裝置，冷啟動、滑動及記憶體的裝置基準待測。XML 靜態基準（節點數／最大深度，未展開 include）：登入 18／5、首頁 13／4、規劃 69／6、個人中心 16／4、路線 32／3。
+- 共用 Material 3 配色、間距、文字、按鈕、欄位、卡片、警示與路線向量資源，` :app:assembleDebug` 成功（50 秒）。下一階段將資源應用至會員與行程流程。
+
 ## 2026-12-03 期末課程合規補強
 
 - 七項課程元件原始碼複審均有正式接入。`FeedbackService` 寫入 Room 後發出套件內廣播，`ProfileFeedbackModel` 在 20 秒後保留待確認請求並接受遲到結果。`SavedTripProvider` 仍由「我的行程」透過 `ContentResolver` 查閱。登入及規劃保留文字輸入、實際按鈕和可展開的 Material 出發地下拉選單。行程及回饋確認寫入後共用 `CompletionAnimation` 的原生 ViewPropertyAnimator。ViewModel 每次成功只消費一次動畫，系統關閉動畫時只顯示確認文字，畫面停止時取消動畫並復原外觀。
