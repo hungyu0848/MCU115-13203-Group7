@@ -6,7 +6,13 @@
 - 改版前於可用 4,646 MiB RAM、確認既有 Gradle Daemon 閒置後，以 AGENTS.md 的 JBR／Wrapper 加 `--offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug :app:testDebugUnitTest` 建構成功（38 秒）。56 項 JVM 測試全部通過，Debug APK 7,981,855 bytes。ADB 無連線裝置，冷啟動、滑動及記憶體的裝置基準待測。XML 靜態基準（節點數／最大深度，未展開 include）：登入 18／5、首頁 13／4、規劃 69／6、個人中心 16／4、路線 32／3。
 - 共用 Material 3 配色、間距、文字、按鈕、欄位、卡片、警示與路線向量資源，`:app:assembleDebug` 成功（50 秒），本機提交 `1018752`。
 - 八個頁面的改版已接到既有操作。會員欄位加入即時提示，首頁最多顯示三筆當前帳號最近儲存的行程，沿用 ContentProvider 開啟詳情。規劃加入三步驟、可收合選填區及固定操作列，路線加入摘要、警示與時間軸。行程清單顯示日期、出發地、估算時間及站點數。個人中心分組呈現帳號、回饋及資料來源。共用系統安全區與 IME padding。
-- 頁面階段執行 `:app:assembleDebug :app:testDebugUnitTest`。首次測試編譯發現新 DAO 方法需同步更新測試替身，補齊後建構成功（46 秒），56 項 JVM 測試通過。XML 解析、單檔重複 ID 及 Git 空白檢查通過。涉及既有未提交的 V2.0 會員、規劃、路線與 Room 整合檔留在工作樹。下一階段重用景點畫面、降低地圖與排程重複工作並集中回歸。
+- 頁面階段執行 `:app:assembleDebug :app:testDebugUnitTest`。首次測試編譯發現新 DAO 方法需同步更新測試替身，補齊後建構成功（46 秒），56 項 JVM 測試通過。XML 解析、單檔重複 ID 及 Git 空白檢查通過。獨立共用頁面資源提交 `06755d5`。涉及既有未提交的 V2.0 會員、規劃、路線與 Room 整合檔留在工作樹。
+- 效能與重構：景點卡片共用列、重用現有 View 並更新勾選狀態，單列 XML 從 5 個節點／3 層降至 4 個節點／2 層。含固定操作列與分類卡片的規劃頁從 69／6 增至 76／7，登入從 18／5 降至 16／5，路線從 32／3 降至 29／3。地圖預先投影標記與路徑，同視窗重試只取缺少的圖磚，離開畫面取消舊結果。新北景點成功下載結果跨畫面共用 10 分鐘，天氣沿用既有有界快取。帳號、行程與 Provider 共用 `accounts.db` 的 Room 實例，查詢仍在工作執行緒，沿用 schema 2 與既有遷移。
+- 主機 JBR 25.0.2 排程實測：使用等同 App 的 250 筆景點及 24 組出發條件，改版前後各執行三個 JVM 程序，每程序暖機 9,600 次並取九批各 4,800 次的中位數，再比較三程序中位數。每次自動排程由 107.91 µs 降至 79.47 µs（約 26.4%），24 組條件共選出 110 站，站點順序、各段時間、距離與已知費用摘要一致。本機提交 `79e7b45`。這組數字只涵蓋主機上的同步排程。裝置記憶體、畫面切換、網路延遲和捲動流暢度待測。
+- `:app:assembleDebug :app:testDebugUnitTest` 成功（62 秒），56 項 JVM 測試零失敗、錯誤或略過。保留原有夜間主題設定並共用 V2.1 主題後，最終 Debug 增量建構成功（14 秒，單元測試輸入未變更）。`py -V:Astral/CPython3.14.6 docs/Verify-SavedTripSql.py` 另通過 4 項主機 SQLite 測試。合併 QA 旗標的首次建構在任務解析時找不到 `testDebugUnitTest`，已分開執行 Debug 回歸與 QA 編譯。
+- 最終 `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug` 成功（100 秒）。56 項 JVM 測試全過，Lint 0 錯誤、51 警告，主要為 API 28 標題屬性、未引用資源及 Kotlin 慣用寫法。最初離線 Lint 缺少固定版本的檢查依賴，以既有 Maven 來源補齊後重驗。依檢查結果移除四處重複背景繪製，並調整向量圖相容屬性及行程卡片文字資源。
+- Debug `app/build/outputs/apk/debug/app-debug.apk` 為 `com.example.wheretogo`，版本 2.1／3，9,437,892 bytes。`-PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 成功（46 秒）。整理 XML 空白後，`-PisolatedQa=true :app:assembleDebug :app:assembleQa :app:assembleQaAndroidTest` 最終封裝成功（21 秒）。QA APK 9,437,896 bytes，`com.example.wheretogo.qa`，版本 2.1／3。測試 APK 625,864 bytes，已查驗 instrumentation 只指向 QA。三份 APK 的 ZIP 完整性及 Debug／QA 的內建景點資產一致性檢查通過。
+- ADB 未發現裝置。集中驗證期間可用約 3.7–4.2 GiB，Pixel 8 配置 2 GiB 客體記憶體，還需宿主與圖形開銷，延續既有裝置驗收暫停決定。下一步是在有已連線裝置與配置符合門檻的獨立 QA 環境執行裝置測試及人工回歸。重點包括字體放大、窄畫面、橫向鍵盤、旋轉與返回、原始帳號與行程的相容性、回饋廣播與操作紀錄，以及 OSM、導航和天氣的實際操作。冷啟動、長清單捲動及地圖記憶體的前後數字仍待裝置量測。
 
 ## 2026-12-03 期末課程合規補強
 
