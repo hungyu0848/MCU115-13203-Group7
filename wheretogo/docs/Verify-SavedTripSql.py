@@ -33,12 +33,12 @@ class SavedTripSqlTest(unittest.TestCase):
         self.assertEqual(self.accounts, self.db.execute('SELECT * FROM accounts ORDER BY id').fetchall())
         a = self.db.execute(SQL['INSERT'], (1, '{"stops":["a"]}')).lastrowid
         b = self.db.execute(SQL['INSERT'], (2, '{"stops":["b"]}')).lastrowid
-        self.assertEqual((a, 1, '{"stops":["a"]}'), self.db.execute(SQL['READ'], (1, a)).fetchone())
-        self.assertIsNone(self.db.execute(SQL['READ'], (2, a)).fetchone())
-        self.assertEqual([(b, 2, '{"stops":["b"]}')], self.db.execute(SQL['LIST'], (2,)).fetchall())
-        self.assertEqual(0, self.db.execute(SQL['DELETE'], (2, a)).rowcount)
-        self.assertEqual(1, self.db.execute(SQL['DELETE'], (1, a)).rowcount)
-        self.assertIsNotNone(self.db.execute(SQL['READ'], (2, b)).fetchone())
+        self.assertEqual((a, 1, '{"stops":["a"]}'), self.db.execute(SQL['READ'], {'accountId': 1, 'tripId': a}).fetchone())
+        self.assertIsNone(self.db.execute(SQL['READ'], {'accountId': 2, 'tripId': a}).fetchone())
+        self.assertEqual([(b, 2, '{"stops":["b"]}')], self.db.execute(SQL['LIST'], {'accountId': 2}).fetchall())
+        self.assertEqual(0, self.db.execute(SQL['DELETE'], {'accountId': 2, 'tripId': a}).rowcount)
+        self.assertEqual(1, self.db.execute(SQL['DELETE'], {'accountId': 1, 'tripId': a}).rowcount)
+        self.assertIsNotNone(self.db.execute(SQL['READ'], {'accountId': 2, 'tripId': b}).fetchone())
 
     def test_foreign_key_rejects_orphans_and_account_deletion(self):
         with self.assertRaises(sqlite3.IntegrityError):
