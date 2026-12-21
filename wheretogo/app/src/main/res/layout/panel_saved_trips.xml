@@ -5,6 +5,9 @@
 
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="@string/my_trips" android:textAppearance="@style/TextAppearance.WhereToGo.Title" android:accessibilityHeading="true" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/travel_space_medium" android:text="@string/my_trips_subtitle"
+        android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
     <TextView android:id="@+id/saved_trips_status" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium"
         android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" />

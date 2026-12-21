@@ -13,4 +13,7 @@
     <string name="trip_deleted">已刪除行程。</string>
     <string name="trip_missing">找不到這筆行程。</string>
     <string name="retry_saved_trips">重新載入行程</string>
+    <string name="my_trips_subtitle">收藏每一次想出發的旅程</string>
+    <string name="trip_card_place">%1$s 出發・%2$s</string>
+    <string name="trip_card_count">%1$d 個景點・約 %2$d 分鐘</string>
 </resources>

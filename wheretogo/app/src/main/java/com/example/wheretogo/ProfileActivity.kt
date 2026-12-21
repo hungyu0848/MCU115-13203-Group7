@@ -100,6 +100,19 @@ class ProfileActivity : AppCompatActivity() {
             text = accountName
             contentDescription = getString(R.string.signed_in_account, accountName)
         }
+        findViewById<View>(R.id.profile_trips).setOnClickListener {
+            startActivity(Intent(this, PlanningActivity::class.java)
+                .putExtra(PlanningActivity.EXTRA_SAVED_TRIPS, true)
+                .putExtra(PlanningActivity.EXTRA_FROM_PROFILE, true))
+        }
+        val feedbackPanel = findViewById<View>(R.id.feedback_panel)
+        val aboutPanel = findViewById<View>(R.id.about_panel)
+        feedbackPanel.isVisible = savedInstanceState?.getBoolean("feedback_open") == true
+        aboutPanel.isVisible = savedInstanceState?.getBoolean("about_open") == true
+        findViewById<View>(R.id.profile_feedback).setOnClickListener { feedbackPanel.isVisible = !feedbackPanel.isVisible }
+        findViewById<View>(R.id.profile_about_row).setOnClickListener { aboutPanel.isVisible = !aboutPanel.isVisible }
+        findViewById<TextView>(R.id.profile_version).text = getString(R.string.profile_version,
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
         findViewById<View>(R.id.profile_logout).setOnClickListener {
             if (hasSession()) setResult(RESULT_OK)
             finish()
@@ -124,6 +137,12 @@ class ProfileActivity : AppCompatActivity() {
             if (draft.isEmpty()) feedback.error = getString(R.string.feedback_required)
             else if (hasSession()) model.save(draft)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("feedback_open", findViewById<View>(R.id.feedback_panel)?.isVisible == true)
+        outState.putBoolean("about_open", findViewById<View>(R.id.about_panel)?.isVisible == true)
     }
 
     override fun onResume() {
