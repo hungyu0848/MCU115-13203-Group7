@@ -1,5 +1,12 @@
 # 《今天去哪？》開發進度
 
+## 2026-12-21 依 A～H 示意圖改版 UI
+
+- 改版前先將工作區既有修改提交為 `f9f880a`（91 檔，未含 HW.zip、.vscode），資源檔另備份。之後每個畫面各一筆 commit：配色字級 `d49d854`、A 登入 `1830a1e`、B 首頁 `0f29529`、C/D 規劃步驟 `f1741ee`、E/F 地圖移至行程頁最上方 `678ecad`、G 行程卡片 `2acddf0`、H 個人中心 `485e751`。
+- 內容：米白底 #F8F8F5、海洋藍 #0E6FA8、深藍文字 #1B3448；登入與首頁使用由使用者示意圖 B 裁切的風景照 `drawable-nodpi/travel_hero.jpg`；步驟標示改為「步驟 N / 3・名稱」；可用時間改三格並排；預算、偏好改圓角方塊；個人中心改大字帳號＋頭像。不新增功能，元件 id 與行為不變。示意稿中的出遊靈感、天氣查詢捷徑、景點照片因屬新功能或無資料而未實作。
+- 檢查通過：JBR／Wrapper `--offline --no-daemon --max-workers=1` 執行 `:app:testDebugUnitTest --rerun :app:lintDebug :app:assembleDebugAndroidTest` 成功；56 項單元測試通過；Lint 0 錯誤、71 警告（新增多為改版後未使用的舊字串與尺寸）；`app-debug.apk` 已產生。
+- 尚未驗證：無連線裝置，未在模擬器檢視畫面，也未跑 instrumentation 測試。下一步在展示用模擬器檢視 A～H 各畫面（含深色模式、150% 字體）並跑 `SprintFlowTest`。
+
 ## 2026-12-20 課堂展示範圍
 
 - 期末成果以 Android 模擬器進行課堂展示。真機驗收與 App 發行已自結案待辦移除；下方紀錄保留各次驗證的原始範圍。
