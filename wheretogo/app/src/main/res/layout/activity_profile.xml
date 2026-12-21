@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/profile_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical">
     <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp"
@@ -11,10 +12,21 @@
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/profile_title" android:textAppearance="@style/TextAppearance.WhereToGo.Title" android:accessibilityHeading="true" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:layout_marginTop="@dimen/travel_space_medium"
-            android:padding="@dimen/travel_space_medium" android:background="@drawable/travel_card">
-            <TextView android:id="@+id/profile_account" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
+            android:orientation="horizontal" android:gravity="center_vertical"
+            android:layout_marginTop="@dimen/travel_space_large" android:layout_marginBottom="@dimen/travel_space_small">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView android:id="@+id/profile_account" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.WhereToGo.Title" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/travel_space_small" android:text="@string/profile_signed_in"
+                    android:drawablePadding="@dimen/travel_space_small" android:gravity="center_vertical"
+                    android:textAppearance="@style/TextAppearance.WhereToGo.Supporting"
+                    app:drawableStartCompat="@drawable/travel_status_dot" />
+            </LinearLayout>
+            <ImageView android:layout_width="@dimen/travel_avatar_size" android:layout_height="@dimen/travel_avatar_size"
+                android:background="@drawable/travel_avatar" android:padding="@dimen/travel_space_medium"
+                android:importantForAccessibility="no" app:srcCompat="@drawable/ic_nav_profile" app:tint="@color/travel_primary" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:layout_marginTop="@dimen/travel_space_medium"
@@ -49,8 +61,10 @@
                 android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:autoLink="web" android:linksClickable="true" />
         </LinearLayout>
         <com.google.android.material.button.MaterialButton android:id="@+id/profile_logout"
-            style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:minHeight="@dimen/travel_touch_target"
+            style="@style/Widget.WhereToGo.Button.Text" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:minHeight="@dimen/travel_touch_target"
+            android:gravity="start|center_vertical" android:textColor="@color/travel_secondary_text"
+            app:icon="@drawable/ic_logout" app:iconTint="@color/travel_secondary_text" app:iconPadding="@dimen/travel_space_medium"
             android:text="@string/logout" />
     </LinearLayout>
     </androidx.core.widget.NestedScrollView>

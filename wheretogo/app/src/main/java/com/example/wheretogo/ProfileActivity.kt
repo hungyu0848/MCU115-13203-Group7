@@ -95,8 +95,11 @@ class ProfileActivity : AppCompatActivity() {
             }
         }
         usage.show("profile")
-        findViewById<TextView>(R.id.profile_account).text =
-            getString(R.string.signed_in_account, intent.getStringExtra(EXTRA_ACCOUNT).orEmpty())
+        val accountName = intent.getStringExtra(EXTRA_ACCOUNT).orEmpty()
+        findViewById<TextView>(R.id.profile_account).apply {
+            text = accountName
+            contentDescription = getString(R.string.signed_in_account, accountName)
+        }
         findViewById<View>(R.id.profile_logout).setOnClickListener {
             if (hasSession()) setResult(RESULT_OK)
             finish()

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="profile_title">個人中心</string>
+    <string name="profile_signed_in">已登入</string>
     <string name="feedback_title">意見回饋</string>
     <string name="feedback_help">回饋儲存在這部裝置。</string>
     <string name="feedback_input">請輸入問題或改善建議</string>
