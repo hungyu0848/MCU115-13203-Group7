@@ -50,5 +50,9 @@
         <item name="chipMinTouchTargetSize">@dimen/travel_touch_target</item>
         <item name="chipStrokeWidth">@dimen/travel_border_width</item>
         <item name="chipStrokeColor">@color/travel_filter_stroke</item>
+        <item name="chipCornerRadius">@dimen/travel_component_radius</item>
+        <item name="chipBackgroundColor">@color/travel_chip_background</item>
+        <item name="android:textColor">@color/travel_segment_text</item>
+        <item name="checkedIconTint">@color/travel_primary</item>
     </style>
 </resources>

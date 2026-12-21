@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <shape>
+            <solid android:color="@color/travel_secondary_container" />
+            <stroke android:width="1.5dp" android:color="@color/travel_primary" />
+            <corners android:radius="@dimen/travel_component_radius" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="@color/travel_surface" />
+            <stroke android:width="@dimen/travel_border_width" android:color="@color/travel_outline" />
+            <corners android:radius="@dimen/travel_component_radius" />
+        </shape>
+    </item>
+</selector>

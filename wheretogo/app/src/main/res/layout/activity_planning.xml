@@ -6,11 +6,11 @@
     <com.google.android.material.button.MaterialButton android:id="@+id/planning_back" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/back_home" />
     <TextView android:id="@+id/route_step" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/travel_page_gutter" android:layout_marginEnd="@dimen/travel_page_gutter" android:text="@string/planning_step"
-        android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+        android:textAppearance="@style/TextAppearance.WhereToGo.Accent" />
     <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/planning_progress"
         android:layout_width="match_parent" android:layout_height="wrap_content" android:max="3" android:progress="1"
         android:layout_marginStart="@dimen/travel_page_gutter" android:layout_marginEnd="@dimen/travel_page_gutter" android:layout_marginTop="@dimen/travel_space_small" android:layout_marginBottom="@dimen/travel_space_small"
-        android:importantForAccessibility="no" app:trackColor="@color/travel_secondary_container" app:trackCornerRadius="2dp" />
+        android:importantForAccessibility="no" app:trackColor="@color/travel_outline" app:trackThickness="4dp" app:trackCornerRadius="2dp" />
     <androidx.core.widget.NestedScrollView android:id="@+id/planning_root" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -39,10 +39,10 @@
                     android:layout_marginTop="@dimen/travel_space_medium" android:background="@drawable/travel_card">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/time_label" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/time_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                    <RadioGroup android:id="@+id/time_choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:checkedButton="@id/time_half">
-                        <RadioButton android:id="@+id/time_two" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/time_two" />
-                        <RadioButton android:id="@+id/time_half" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/time_half" />
-                        <RadioButton android:id="@+id/time_day" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/time_day" />
+                    <RadioGroup android:id="@+id/time_choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:orientation="horizontal" android:checkedButton="@id/time_half">
+                        <RadioButton android:id="@+id/time_two" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:text="@string/time_two_box" />
+                        <RadioButton android:id="@+id/time_half" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:layout_marginStart="@dimen/travel_space_small" android:layout_marginEnd="@dimen/travel_space_small" android:text="@string/time_half_box" />
+                        <RadioButton android:id="@+id/time_day" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:text="@string/time_day_box" />
                     </RadioGroup>
                 </LinearLayout>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"

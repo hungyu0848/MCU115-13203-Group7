@@ -1,7 +1,7 @@
 <resources>
     <string name="arrange_route">安排順序</string>
     <string name="route_title">行程安排</string>
-    <string name="route_step">第 3 步，共 3 步</string>
+    <string name="route_step">步驟 3 / 3・安排順序</string>
     <string name="back_spots">‹ 返回選擇景點</string>
     <string name="route_no_selection">請至少選擇一個景點。</string>
     <string name="route_selection_changed">景點資料已更新，請重新確認選擇。</string>
