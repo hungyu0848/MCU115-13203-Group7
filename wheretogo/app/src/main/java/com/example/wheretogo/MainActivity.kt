@@ -66,7 +66,7 @@ class MainActivity : AppCompatActivity() {
                 AuthPage.SESSION -> "home"
             })
             setContentView(if (state.page == AuthPage.SESSION) R.layout.activity_session else R.layout.activity_main)
-            findViewById<View>(R.id.main).applyTravelInsets()
+            findViewById<View>(R.id.main).applyTravelInsets(padTop = state.page == AuthPage.SESSION)
             if (state.page == AuthPage.SESSION) {
                 focusHomeHeading()
                 findViewById<MaterialButton>(R.id.logout).apply {
@@ -202,6 +202,7 @@ class MainActivity : AppCompatActivity() {
     private fun configureForm(page: AuthPage) {
         val register = page == AuthPage.REGISTER
         findViewById<TextView>(R.id.form_title).setText(if (register) R.string.register_title else R.string.login_title)
+        findViewById<TextView>(R.id.form_subtitle).setText(if (register) R.string.register_subtitle else R.string.login_subtitle)
         findViewById<View>(R.id.confirmation_layout).visibility = if (register) View.VISIBLE else View.GONE
         val accountField = findViewById<TextInputEditText>(R.id.account)
         val passwordField = findViewById<TextInputEditText>(R.id.password)

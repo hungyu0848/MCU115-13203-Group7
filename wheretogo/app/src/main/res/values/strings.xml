@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name">今天去哪？</string>
-    <string name="login_title">登入</string>
+    <string name="login_title">歡迎回來</string>
+    <string name="login_subtitle">登入帳號，繼續你的旅程。</string>
+    <string name="register_subtitle">註冊後就能儲存你的行程。</string>
+    <string name="app_tagline">有空，就出發。</string>
     <string name="register_title">建立帳號</string>
     <string name="account_label">帳號</string>
     <string name="account_hint">4～20 字元，限英文字母、數字、底線；不分大小寫</string>
