@@ -34,7 +34,7 @@ class AuthFormClickTest {
 
             scenario.onActivity { activity ->
                 assumeTrue("Keep the existing signed-in session; run this test while signed out",
-                    activity.findViewById<View>(R.id.logout) == null)
+                    activity.findViewById<View>(R.id.header_profile) == null)
                 if (register) activity.findViewById<View>(R.id.switch_page).performClick()
                 assertEquals(activity.getString(if (register) R.string.register_title else R.string.login_title),
                     activity.findViewById<TextView>(R.id.form_title).text.toString())

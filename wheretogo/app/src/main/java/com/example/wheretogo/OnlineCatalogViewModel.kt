@@ -1,6 +1,7 @@
 package com.example.wheretogo
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -25,7 +26,8 @@ internal class OnlineCatalogViewModel : ViewModel() {
         executor.execute {
             val result = try {
                 State.Ready(readCatalogue())
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("OnlineCatalog", "Online attraction download failed", e)
                 State.Failed
             }
             mutableState.postValue(result)

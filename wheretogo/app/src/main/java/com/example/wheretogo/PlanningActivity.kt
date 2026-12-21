@@ -1,5 +1,6 @@
 package com.example.wheretogo
 
+import android.view.KeyEvent
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.doOnLayout
 import androidx.appcompat.widget.TooltipCompat
@@ -72,6 +73,7 @@ class PlanningActivity : AppCompatActivity() {
         if (showingSpots) collectConditions(false)?.let { renderSpots(it) }
         else if (departureSearchOpen && ::weatherPanel.isInitialized) {
             departureQuery = findViewById<TextInputEditText>(R.id.departure_query).text.toString().trim()
+            if (departureQuery.isNotBlank()) onlineCatalog.load()
             renderDepartureSearch()
         }
     }
@@ -133,6 +135,8 @@ class PlanningActivity : AppCompatActivity() {
         weatherPanel = WeatherPanelController(this)
         savedTrips = ViewModelProvider(this)[SavedTripViewModel::class.java]
         onlineCatalog = ViewModelProvider(this)[OnlineCatalogViewModel::class.java]
+        // Online-first: start the New Taipei catalogue download right away; built-in data stays as the fallback.
+        if (!intent.getBooleanExtra(EXTRA_SAVED_TRIPS, false)) onlineCatalog.load()
         if (!savedMode || editingSaved) bundled = ViewModelProvider(this)[BundledAttractions::class.java]
         if (savedInstanceState?.containsKey("departure_time") == true) {
             departureTime = savedInstanceState.getLong("departure_time").takeIf { it >= 0 }
@@ -323,7 +327,10 @@ class PlanningActivity : AppCompatActivity() {
         }
         savedTrips.state.observe(this) { renderSavedState(it) }
         onlineCatalog.state.observe(this) {
-            if (showingSpots) collectConditions(false)?.let { conditions -> renderOnlineSpots(conditions) }
+            if (showingSpots) collectConditions(false)?.let { conditions ->
+                renderOnlineSpots(conditions)
+                renderSpots(conditions)
+            }
             else if ((!savedMode || editingSaved) && !showingRoute && departureSearchOpen) renderDepartureSearch()
         }
         if (::bundled.isInitialized) observeBundled()
@@ -618,11 +625,12 @@ class PlanningActivity : AppCompatActivity() {
                 handler.removeCallbacks(searchRefresh)
                 handler.postDelayed(searchRefresh, 350)
             }
-            setOnEditorActionListener { _, action, _ ->
+            setOnEditorActionListener { _, action, event ->
                 val target = if (searchButtonId == R.id.spot_search &&
                     findViewById<RadioGroup>(R.id.spot_mode).checkedRadioButtonId == R.id.mode_online
                 ) R.id.online_search else searchButtonId
-                action == EditorInfo.IME_ACTION_SEARCH && findViewById<View>(target).performClick()
+                val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+                (action == EditorInfo.IME_ACTION_SEARCH || enter) && findViewById<View>(target).performClick()
             }
         }
     }
@@ -661,6 +669,7 @@ class PlanningActivity : AppCompatActivity() {
 
     private fun showSpots(conditions: TripConditions) {
         routeDetail = false
+        onlineCatalog.load()
         usage.show("spots")
         hideKeyboard()
         weatherPanel.cancel()
@@ -687,16 +696,24 @@ class PlanningActivity : AppCompatActivity() {
             if (bundled.spots.value == null) appendLine(getString(R.string.v2_catalog_loading))
             else if (localSpots.size == PlanningCatalog.attractions.size) appendLine(getString(R.string.v2_catalog_fallback))
             append(getString(R.string.v2_attribution, localSpots.size))
+            when (val online = onlineCatalog.state.value) {
+                is OnlineCatalogViewModel.State.Ready -> append("\n").append(getString(R.string.online_included, online.spots.size))
+                OnlineCatalogViewModel.State.Loading -> append("\n").append(getString(R.string.online_loading))
+                OnlineCatalogViewModel.State.Failed -> append("\n").append(getString(R.string.online_offline_fallback))
+                else -> Unit
+            }
         }
         val query = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
-        val recommended = PlanningCatalog.recommend(conditions, query, localSpots)
+        val online = (onlineCatalog.state.value as? OnlineCatalogViewModel.State.Ready)?.spots.orEmpty()
+            .filter { spot -> localSpots.none { it.location.name == spot.location.name } }
+        val recommended = PlanningCatalog.recommend(conditions, query, localSpots + online)
         val results = if (query.isBlank()) recommended else (recommended + localSpots.filter {
             PlanningCatalog.matches(it, query) && PlanningCatalog.distanceKm(conditions.departure, it.location) > .05
         }).distinctBy { it.id }
         val list = findViewById<LinearLayout>(R.id.spot_list)
         findViewById<View>(R.id.spots_empty).visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
-        val cards = ((draftOrder.filterNot { it.isRest || it.id.startsWith(OnlineAttractions.PREFIX) } + localSpots)
-            .filter { it.id in selectedIds } +
+        val cards = ((draftOrder.filterNot { it.isRest || it.id.startsWith(OnlineAttractions.PREFIX) } + localSpots +
+            selectedOnline.values).filter { it.id in selectedIds } +
             results.take(35)).distinctBy { it.id }
         renderSpotCards(list, conditions, cards)
         renderCount()
@@ -887,6 +904,7 @@ class PlanningActivity : AppCompatActivity() {
             } ?: getString(R.string.v2_date_missing))
         }
         renderRouteStops(route, arrivals, canEdit, detail)
+        if (detail) weatherPanel.autoLoad()
         findViewById<View>(R.id.route_edit_controls).isVisible = canEdit && !detail
         findViewById<View>(R.id.route_add_stops).setOnClickListener {
             if (savedTrips.state.value?.busy != true) showSpots(route.conditions)

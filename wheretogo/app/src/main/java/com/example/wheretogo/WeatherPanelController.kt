@@ -47,6 +47,11 @@ class WeatherPanelController(private val activity: Activity) {
         if (refresh && button.isEnabled) load()
     }
 
+    /** Online-first: fetch the forecast as soon as the details page opens, once per stop list. */
+    fun autoLoad() {
+        if (!requested && !loading && button.isEnabled) load()
+    }
+
     private fun load() {
         if (loading || stops.isEmpty() || arrivals.size != stops.size) return
         val token = generation.incrementAndGet()

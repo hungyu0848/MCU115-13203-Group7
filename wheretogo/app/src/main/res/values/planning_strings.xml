@@ -81,4 +81,6 @@
     <string name="trip_detail_title">行程詳情</string>
     <string name="mode_recommended">推薦景點</string>
     <string name="mode_online">線上搜尋</string>
+    <string name="online_included">已連線：另含新北市觀光旅遊局線上景點 %1$d 筆。</string>
+    <string name="online_offline_fallback">目前無法連線，先以內建景點推薦。</string>
 </resources>
