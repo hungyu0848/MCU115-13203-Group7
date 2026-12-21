@@ -1,9 +1,28 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.WhereToGo" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.WhereToGo" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/travel_primary</item>
+        <item name="colorOnPrimary">@color/travel_surface</item>
+        <item name="colorPrimaryContainer">@color/travel_secondary_container</item>
+        <item name="colorOnPrimaryContainer">@color/travel_primary</item>
+        <item name="colorSecondary">@color/travel_primary</item>
+        <item name="colorOnSecondary">@color/travel_surface</item>
+        <item name="colorSecondaryContainer">@color/travel_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/travel_primary</item>
+        <item name="colorSurface">@color/travel_surface</item>
+        <item name="colorSurfaceContainer">@color/travel_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/travel_surface</item>
+        <item name="colorOnSurface">@color/travel_text</item>
+        <item name="colorOnSurfaceVariant">@color/travel_secondary_text</item>
+        <item name="colorOutline">@color/travel_control_outline</item>
+        <item name="colorOutlineVariant">@color/travel_outline</item>
+        <item name="android:windowBackground">@color/travel_background</item>
+        <item name="android:colorBackground">@color/travel_background</item>
+        <item name="android:textColorLink">@color/travel_primary</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.WhereToGo.Section</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.WhereToGo.Body</item>
+        <item name="materialButtonStyle">@style/Widget.WhereToGo.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.WhereToGo.Button.Outlined</item>
+        <item name="textInputStyle">@style/Widget.WhereToGo.Field</item>
     </style>
-
-    <style name="Theme.WhereToGo" parent="Base.Theme.WhereToGo" />
 </resources>

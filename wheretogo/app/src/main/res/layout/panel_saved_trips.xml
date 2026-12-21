@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/saved_trips_panel" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/my_trips" android:textAppearance="@style/TextAppearance.WhereToGo.Title" android:accessibilityHeading="true" />
+    <TextView android:id="@+id/saved_trips_status" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium"
+        android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/retry_saved_trips"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="@dimen/travel_touch_target" android:text="@string/retry_saved_trips" android:visibility="gone" />
+    <LinearLayout android:id="@+id/saved_trips_list" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" />
+</LinearLayout>

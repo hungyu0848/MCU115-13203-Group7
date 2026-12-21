@@ -1,0 +1,35 @@
+<resources>
+    <string name="arrange_route">安排順序</string>
+    <string name="route_title">行程安排</string>
+    <string name="route_step">第 3 步，共 3 步</string>
+    <string name="back_spots">‹ 返回選擇景點</string>
+    <string name="route_no_selection">請至少選擇一個景點。</string>
+    <string name="route_selection_changed">景點資料已更新，請重新確認選擇。</string>
+    <string name="route_time_error">整趟行程估算約 %1$d 分鐘，超過可用的 %2$d 分鐘。請減少景點或調整可用時間。</string>
+    <string name="route_budget_error">基本入場費合計 NT$ %1$d，超過每人預算 NT$ %2$d。請減少景點或調整預算。</string>
+    <string name="route_combined_budget_error">已知入場費與預留交通費共 NT$ %1$d，超過每人預算 NT$ %2$d。</string>
+    <string name="route_transport_summary">預留交通費 NT$ %1$d · 已知費用共 NT$ %2$d／人</string>
+    <string name="route_summary">%1$d 站 · 參觀順序\n交通粗估 %2$d 分鐘 + 停留 %3$d 分鐘\n合計約 %4$d 分鐘 · 已知入場 NT$ %5$d／人</string>
+    <string name="route_map_label">景點位置與順序示意（直線連線）</string>
+    <string name="route_order_label">建議參觀順序</string>
+    <string name="route_start">0　%1$s（出發地）</string>
+    <string name="route_stop">%1$d　%2$s\n%3$s\n建議停留 %4$d 分鐘 · 基本入場 NT$ %5$d</string>
+    <string name="route_return">↩ 返回 %1$s（已計入交通時間）</string>
+    <string name="route_external_map_note">選擇景點後會開啟外部地圖，可在地圖 App 或瀏覽器中查看導航資訊。</string>
+    <string name="route_open_external_map">在外部地圖開啟：%1$s</string>
+    <string name="route_external_map_unavailable">找不到可開啟地圖的 App。</string>
+    <string name="route_estimate_note">每段交通以直線距離 × 1.5、平均 25 km/h 粗估，不含返程、停車與壅塞。停留包含休息點。費用涵蓋已知入場費與填寫的交通、餐飲預估金額。營業時間與實際費用以官方公告為準。</string>
+    <string name="rest_suggestion">休息建議 · %1$s\n建議休息 %2$d 分鐘，加入後全程約 %3$d 分鐘。開放時間請以官方公告為準。</string>
+    <string name="rest_included">已安排休息 · %1$s</string>
+    <string name="rest_add">加入休息點</string>
+    <string name="rest_remove">從規劃移除休息點</string>
+    <string name="rest_route_stop">%1$d　%2$s（休息點）\n%3$s\n建議休息 %4$d 分鐘</string>
+    <string name="route_map_description">景點位置圖：%1$s。地圖僅標示位置，不是道路導航。</string>
+    <string name="map_idle">預覽會連線至 OpenStreetMap。行程清單可離線查看。</string>
+    <string name="map_loading">正在載入地圖…</string>
+    <string name="map_ready">底圖已載入；0 為出發地，其餘數字對應參觀順序。</string>
+    <string name="map_failed">地圖未完整載入，請稍後重試。行程清單仍可查看。</string>
+    <string name="map_load">載入地圖</string>
+    <string name="map_retry">重試地圖</string>
+    <string name="osm_copyright">© OpenStreetMap contributors · 授權資訊</string>
+</resources>

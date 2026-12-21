@@ -1,0 +1,9 @@
+<resources>
+    <color name="auth_ocean">@color/travel_primary</color>
+    <color name="auth_shore">@color/travel_secondary_container</color>
+    <color name="auth_primary">@color/travel_primary</color>
+    <color name="auth_surface">@color/travel_surface</color>
+    <color name="auth_ink">@color/travel_text</color>
+    <color name="auth_muted">@color/travel_secondary_text</color>
+    <color name="auth_white">@color/travel_surface</color>
+</resources>

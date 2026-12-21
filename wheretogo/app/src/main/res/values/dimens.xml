@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="travel_space_xsmall">4dp</dimen>
+    <dimen name="travel_space_small">8dp</dimen>
+    <dimen name="travel_space_medium">16dp</dimen>
+    <dimen name="travel_space_large">24dp</dimen>
+    <dimen name="travel_page_gutter">@dimen/travel_space_large</dimen>
+    <dimen name="travel_touch_target">48dp</dimen>
+    <dimen name="travel_primary_target">56dp</dimen>
+    <dimen name="travel_component_radius">12dp</dimen>
+    <dimen name="travel_card_radius">16dp</dimen>
+    <dimen name="travel_hero_radius">20dp</dimen>
+    <dimen name="travel_border_width">1dp</dimen>
+    <dimen name="travel_icon_size">24dp</dimen>
+    <dimen name="travel_progress_size">32dp</dimen>
+    <dimen name="travel_home_art_height">152dp</dimen>
+    <dimen name="travel_map_height">280dp</dimen>
+    <dimen name="travel_nav_item_height">60dp</dimen>
+    <dimen name="travel_nav_icon_size">20dp</dimen>
+</resources>

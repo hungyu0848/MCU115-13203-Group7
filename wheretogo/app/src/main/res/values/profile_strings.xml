@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">個人中心</string>
+    <string name="feedback_title">意見回饋</string>
+    <string name="feedback_help">回饋儲存在這部裝置。</string>
+    <string name="feedback_input">請輸入問題或改善建議</string>
+    <string name="feedback_required">請先輸入回饋內容。</string>
+    <string name="feedback_save">儲存回饋</string>
+    <string name="feedback_saved">回饋已儲存到這部裝置。</string>
+    <string name="feedback_waiting">仍在等待儲存結果，你可以留在這個畫面或先返回。</string>
+    <string name="profile_about_title">關於今天去哪？</string>
+    <string name="profile_about">第七組 APP 應用系統程式設計專題。主要操作與頁面停留時間只記錄於本機。操作紀錄包含畫面、事件和時間。</string>
+    <string name="profile_data_sources">景點資料來源\n\n交通部觀光署｜景點 - 觀光資訊資料庫（內建資料修訂 2026-12-02，觀光資料標準 V2.1）\nhttps://data.gov.tw/dataset/7777\n\n新北市政府觀光旅遊局｜新北市觀光旅遊景點(中文)（政府資料開放平臺 2017 年上架，線上 JSON 由機關更新）\nhttps://data.ntpc.gov.tw/datasets/b3a30a19-4b89-4da2-8d99-18200dc5dfde\n上架資料：https://data.gov.tw/dataset/122908\n\n上述開放資料依政府資料開放授權條款第 1 版釋出，遵守條款者得利用。部分欄位經整理供行程規劃使用。\nhttps://data.gov.tw/license</string>
+</resources>

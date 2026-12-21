@@ -1,5 +1,40 @@
 # 《今天去哪？》開發進度
 
+## 2026-12-20 課堂展示範圍
+
+- 期末成果以 Android 模擬器進行課堂展示。真機驗收與 App 發行已自結案待辦移除；下方紀錄保留各次驗證的原始範圍。
+- 12/09 已在 Pixel 8（API 35）通過核心端到端測試。剩餘工作是在展示用模擬器上依現場順序彩排一遍，確認展示會用到的畫面和操作。若展示包含定位、即時天氣或 Google Maps 跳轉，在同一環境確認即可。
+
+## 2026-12-09 首頁 TalkBack 焦點修正
+
+- 首頁依序呈現「今天去哪？」、「開始規劃」、「登出」的無障礙焦點。修改 `activity_session.xml` 的巡覽順序，並由 `MainActivity.kt` 在首次顯示首頁且視窗取得焦點後，對已開啟觸控探索的使用者聚焦標題。原有登出圖示、無障礙標籤及點擊操作仍可使用。
+- 使用 JBR／Wrapper 執行 `:app:assembleDebug :app:testDebugUnitTest --rerun :app:assembleQa` 成功，56 項單元測試通過。在唯讀 Pixel 8（API 35／TalkBack 15）連續三次冷啟動，逐次右滑並以畫面焦點框確認三項順序。這次驗證範圍是模擬器上的可見焦點與手勢。
+
+## 2026-12-09 端到端與 TalkBack 追驗
+
+- 上一輪 `SprintFlowTest` 的 25 秒通用等待比模擬器上的註冊與登入實測短。追驗中一輪記錄註冊 59.6 秒、登入 36.6 秒。註冊與登入等待上限改為 90 秒，畫面若回報錯誤就立即讓測試失敗；其餘步驟沿用 25 秒。登入流程、驗證方式與 Room 皆沿用原實作。
+- 跑過登入後發現案例固定期待三芝遊客中心，但休息建議會依條件改變。案例改用既有站點選單的「在此休息」，加入已選景點並驗證相同休息點於畫面重建後仍存在。保留刪除取消、確認刪除及回饋成功的驗證。
+- 沿用 JBR／Gradle Wrapper，以 `--offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 建置成功。唯讀 Pixel 8（API 35）上以單一 `SprintFlowTest` 從登出狀態執行，通過 1/1（161.8 秒，註冊 79.3 秒、登入 58.5 秒），涵蓋資料庫儲存、重新開啟、重建後保留休息點、取消與確認刪除、回饋完成。
+- 實體手機目前無法連線。唯讀 Pixel 8 啟用 TalkBack 後，確認首頁登出圖示及規劃頁返回按鈕有可見的無障礙焦點，並開啟規劃與出發地下拉選單。另以 Android 無障礙節點檢查確認首頁、我的行程、個人中心的導覽標籤與選取狀態、兩個登出按鈕，以及規劃頁的出發地與選擇景點控制項。實體手機上的 TalkBack 手勢、中文朗讀與實際定位、天氣、Google Maps 交接待驗收。
+- 模擬器採無音訊模式。首頁啟動後兩次觀察到首個可見焦點在登出圖示，鍵盤方式未確認可將焦點移到「開始規劃」。真機驗收時需檢查起始焦點、完整手勢順序與中文朗讀。
+
+## 2026-12-09 UI 稽核與全域樣式重構
+
+- 以 `3f59f07` 及最新未提交工作區為基準。統一全域 Material 3 主題、配色、間距、文字層級、按鈕、欄位、卡片和底部導覽。移除首頁及登入／註冊標語，精簡規劃步驟文字。有已儲存行程時顯示最近行程。首頁登出入口沿用原操作並以圖示呈現，帳號繼續顯示於個人中心。
+- 以 AGENTS.md 的 JBR／Wrapper 加 `--offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process` 執行 `:app:assembleDebug :app:testDebugUnitTest --rerun :app:lintDebug` 成功（1 分 33 秒）。56 項單元測試通過，Lint 0 錯誤、62 警告。Debug APK 為 `com.example.wheretogo`，版本 2.1／3，9,460,914 bytes，簽章與內建景點資產比對通過。另以 `-PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 建置成功（48 秒），確認 instrumentation 指向 `com.example.wheretogo.qa`。
+- 唯讀 Pixel 8 API 35 執行獨立 QA。表單、Room／行程遷移、目錄與套件檢查 7 項於重跑通過，規劃與路線 7 項通過。`SprintFlowTest` 兩次等待註冊成功逾時。直接操作約 35 秒確認註冊成功、約 37 秒登入，另確認產生、儲存並從「我的行程」重開。檢視首頁、規劃及已儲存行程畫面，首頁另驗證約 305 dp、150% 字體與系統深色設定。測試結束已關閉本次唯讀工作階段。
+- 53 份資源 XML 可解析。開始前的原始檔逐檔比對後套用，32 份非本次呈現層範圍的 Kotlin 檔案雜湊一致。原工作區保留此次 UI 和既有未提交的整合修改，暫存區保持原狀。
+- 下一步集中跑完 `SprintFlowTest` 的端到端案例，再驗收實體手機、全流程 TalkBack、定位、即時天氣與 Google Maps 交接。
+
+## 2026-12-07 首頁導覽與行程安排調整
+
+- Git 起點為 `43e3bcc`，暫存區無變更。V2.0／V2.1 整合涵蓋會員、Room、Provider、規劃與地圖、主題、Gradle／QA 和測試。先前介面草稿位於未追蹤的 `PlanningActivity.kt`、`activity_session.xml`、`panel_route.xml` 與圖示／字串。規劃及首頁的草稿與整合內容沒有獨立 Git 基準，`RouteFlowTest` 也依賴未追蹤的 QA 與規劃程式，因此保留整合檔於工作樹。
+- 行程查詢具名參數與主機測試可獨立驗證。`py -V:Astral/CPython3.14.6 docs/Verify-SavedTripSql.py` 通過 4 項 SQLite 測試（涵蓋隔離查詢、外鍵和交易回滾），已提交 `3f59f07`，範圍為 SQL 與測試腳本。Room 接線與裝置驗證留在整合階段。
+- 首頁、我的行程、個人中心共用有圖示、標籤與選取狀態的底部導覽。首頁用同一張主卡呈現規劃入口，近期行程在下一區。行程安排先顯示摘要、提醒、導航入口與站點卡，再顯示地圖、天氣及管理操作。每站選單涵蓋重新排序、停留時間、休息、移除與 Google Maps。共用導航選單涵蓋下一站、完整行程或分段，以及單一景點。沿用既有估算、儲存及外部地圖確認。
+- 更新 `RouteFlowTest` 的站點列、旋轉、地圖失敗重試與選單斷言，加入從選單重排、插入休息點形成兩個路段、個別景點和路段開啟前的確認。整合測試另查三個主頁的選取狀態。初次 Debug 檢查已產出 APK 且 56 項 JVM 測試通過，Lint 發現兩處樣式間距屬性僅支援 API 26 以上，已改用 API 24 可用的各邊間距。
+- 以 AGENTS.md 的 JBR／Wrapper 加 `--offline --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process`，確認其他 Daemon 閒置後依序驗證。修正後 `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug` 成功（1 分鐘），單元測試沿用本輪 56 項全數通過的結果，Lint 0 錯誤、59 警告。Debug APK 為 `com.example.wheretogo`，9,459,424 bytes。加 `-PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 成功（1 分 8 秒）。QA APK 為 `com.example.wheretogo.qa`，9,446,060 bytes。測試 APK 649,085 bytes，包含新版 `RouteFlowTest`，instrumentation 只指向 QA。APK ZIP 完整性、Debug／QA 內建景點資產比對、45 份資源 XML 解析及布局 ID 檢查、`git diff --check` 均通過。
+- ADB 沒有連線裝置。下一步先用獨立 QA 驗收底部導覽切換、系統返回與 TalkBack，再檢查窄畫面、大字體與旋轉。以一站與五站以上的行程檢查排序、停留、休息、刪除與儲存，以及下一站、分段及單點 Google Maps 和地圖重試。裝置測試與人工操作待驗證。介面與測試依賴尚未提交的整合檔，整組留在工作樹。
+
 ## 2026-12-07 V2.1 介面與效能基準
 
 - 使用者回報改版前核心功能已操作通過。工作樹包含既有 V2.0 整合修改，改版以該工作樹為基準。原始碼核對 Activity、輸入框、按鈕、出發地下拉選單、回饋 Service／BroadcastReceiver、我的行程 ContentProvider、成功動畫及 Room 操作與頁面停留紀錄。

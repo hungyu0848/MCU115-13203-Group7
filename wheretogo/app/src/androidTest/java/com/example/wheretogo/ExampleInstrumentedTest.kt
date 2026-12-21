@@ -18,7 +18,9 @@ class ExampleInstrumentedTest {
     @Test
     fun useAppContext() {
         // Context of the app under test.
-        val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.example.wheretogo", appContext.packageName)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val appContext = instrumentation.targetContext
+        // Both debug and isolated QA use their target application ID plus .test.
+        assertEquals("${appContext.packageName}.test", instrumentation.context.packageName)
     }
 }

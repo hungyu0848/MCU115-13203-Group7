@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.WhereToGo.NavigationItem" parent="Widget.WhereToGo.Button.Text">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">@dimen/travel_nav_item_height</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">@dimen/travel_space_xsmall</item>
+        <item name="android:paddingEnd">@dimen/travel_space_xsmall</item>
+        <item name="android:paddingTop">@dimen/travel_space_small</item>
+        <item name="android:paddingBottom">@dimen/travel_space_small</item>
+        <item name="android:textAppearance">@style/TextAppearance.WhereToGo.Caption</item>
+        <item name="android:singleLine">false</item>
+        <item name="android:textColor">@color/travel_nav_foreground</item>
+        <item name="backgroundTint">@color/travel_nav_background</item>
+        <item name="cornerRadius">@dimen/travel_card_radius</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconPadding">@dimen/travel_space_xsmall</item>
+        <item name="iconSize">@dimen/travel_nav_icon_size</item>
+        <item name="iconTint">@color/travel_nav_foreground</item>
+    </style>
+</resources>

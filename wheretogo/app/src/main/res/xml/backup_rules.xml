@@ -6,6 +6,13 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
+    <exclude domain="database" path="accounts.db" />
+    <exclude domain="database" path="accounts.db-wal" />
+    <exclude domain="database" path="accounts.db-shm" />
+    <exclude domain="database" path="project_records.db" />
+    <exclude domain="database" path="project_records.db-wal" />
+    <exclude domain="database" path="project_records.db-shm" />
+    <exclude domain="sharedpref" path="auth_session.xml" />
     <!--
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>

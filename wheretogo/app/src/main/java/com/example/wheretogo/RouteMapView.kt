@@ -1,0 +1,227 @@
+package com.example.wheretogo
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.net.http.HttpResponseCache
+import android.os.Handler
+import android.os.Looper
+import android.util.AttributeSet
+import android.view.View
+import android.view.MotionEvent
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicInteger
+
+enum class MapLoadState { IDLE, LOADING, READY, FAILED }
+
+/** A bounded, non-prefetching native OSM viewport; no JS, location permission or API key. */
+class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+    private data class Marker(val indices: List<Int>, val x: Float, val y: Float, val label: String)
+
+    private var locations = emptyList<Departure>()
+    private var markers = emptyList<Marker>()
+    private var geometry: RouteMapGeometry? = null
+    private var tiles = emptyList<MapTile>()
+    private val images = mutableMapOf<MapTile, Bitmap>()
+    private var executor = Executors.newSingleThreadExecutor()
+    private var loadingJob: Future<*>? = null
+    private val generation = AtomicInteger()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val primary = context.getColor(R.color.travel_primary)
+    private val deepBlue = context.getColor(R.color.travel_deep_blue)
+    private val backdrop = context.getColor(R.color.travel_secondary_container)
+    private val path = Path()
+    private val tileBounds = RectF()
+    private val ui = Handler(Looper.getMainLooper())
+    private val autoLoad = Runnable {
+        if (loadState == MapLoadState.IDLE) loadVisibleTiles()
+    }
+    private val scale get() = resources.displayMetrics.density.toDouble()
+    var onStateChanged: ((MapLoadState) -> Unit)? = null
+    var onMarkerSelected: ((List<Int>) -> Unit)? = null
+    var loadState = MapLoadState.IDLE
+        private set
+    internal var tileLoader: (MapTile) -> Bitmap = { downloadTile(it) }
+
+    fun setRoute(route: TripRoute) {
+        val points = listOf(route.conditions.departure) + route.stops.map { it.location }
+        if (points != locations) {
+            locations = points
+            rebuildGeometry()
+            contentDescription = context.getString(R.string.route_map_description,
+                locations.mapIndexed { index, location -> "$index ${location.name}" }.joinToString("，"))
+            invalidate()
+        }
+        scheduleAutoLoad()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        rebuildGeometry()
+        scheduleAutoLoad()
+    }
+
+    private fun rebuildGeometry() {
+        val viewport = if (locations.isNotEmpty() && width / scale >= 96 && height / scale >= 96)
+            RouteMapGeometry.fit(locations, width / scale, height / scale) else null
+        if (viewport != geometry) {
+            cancelLoading()
+            geometry = viewport
+            tiles = viewport?.tiles().orEmpty()
+            images.keys.retainAll(tiles.toSet())
+            updateState(MapLoadState.IDLE)
+        }
+        path.rewind()
+        val pixels = viewport?.let { map -> locations.map(map::point) }.orEmpty()
+        for ((index, point) in pixels.withIndex()) {
+            val x = (point.x * scale).toFloat()
+            val y = (point.y * scale).toFloat()
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        markers = pixels.indices.groupBy { locations[it].latitude to locations[it].longitude }.values.map { indices ->
+            val point = pixels[indices.first()]
+            Marker(indices, (point.x * scale).toFloat(), (point.y * scale).toFloat(),
+                indices.first().toString() + if (indices.size > 1) "+" else "")
+        }
+    }
+
+    private fun scheduleAutoLoad() {
+        ui.removeCallbacks(autoLoad)
+        ui.post(autoLoad)
+    }
+
+    fun loadVisibleTiles() {
+        if (!isAttachedToWindow || !isShown || geometry == null) return
+        if (loadState == MapLoadState.LOADING || loadState == MapLoadState.READY) return
+        if (tiles.size > 24 || tiles.isEmpty()) { updateState(MapLoadState.FAILED); return }
+        val pending = tiles.filterNot(images::containsKey)
+        if (pending.isEmpty()) { updateState(MapLoadState.READY); return }
+        val token = generation.get()
+        val loader = tileLoader
+        val cacheDir = context.applicationContext.cacheDir
+        updateState(MapLoadState.LOADING)
+        loadingJob = executor.submit {
+            var failed = false
+            try {
+                // Android's HTTP cache respects Cache-Control, Expires and conditional validation.
+                synchronized(cacheLock) {
+                    if (HttpResponseCache.getInstalled() == null)
+                        HttpResponseCache.install(File(cacheDir, "osm-http"), 20L * 1024 * 1024)
+                }
+                for (tile in pending) {
+                    if (generation.get() != token || Thread.currentThread().isInterrupted) return@submit
+                    val bitmap = loader(tile)
+                    if (generation.get() != token || Thread.currentThread().isInterrupted) return@submit
+                    ui.post {
+                        if (generation.get() == token) { images[tile] = bitmap; invalidate() }
+                    }
+                }
+            } catch (_: IOException) { failed = true }
+            ui.post {
+                if (generation.get() == token) {
+                    loadingJob = null
+                    updateState(if (failed) MapLoadState.FAILED else MapLoadState.READY)
+                }
+            }
+        }
+    }
+
+    private fun downloadTile(tile: MapTile): Bitmap {
+        val connection = URL("$TILE_BASE/${tile.zoom}/${tile.x}/${tile.y}.png").openConnection() as HttpURLConnection
+        try {
+            connection.setRequestProperty("User-Agent", USER_AGENT)
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.useCaches = true
+            // Any non-success (including 403/429) stops this batch without an automatic retry.
+            if (connection.responseCode != 200) throw IOException("Map tile HTTP ${connection.responseCode}")
+            return connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                ?: throw IOException("Invalid map tile image")
+        } finally { connection.disconnect() }
+    }
+
+    private fun updateState(state: MapLoadState) {
+        if (state == loadState) return
+        loadState = state
+        onStateChanged?.invoke(state)
+        invalidate()
+    }
+
+    fun cancelLoading() {
+        ui.removeCallbacksAndMessages(null)
+        if (loadState != MapLoadState.LOADING) return
+        generation.incrementAndGet()
+        loadingJob?.cancel(true)
+        loadingJob = null
+        updateState(MapLoadState.IDLE)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawColor(backdrop)
+        if (geometry == null) return
+        val factor = scale.toFloat()
+        images.forEach { (tile, bitmap) ->
+            paint.color = Color.WHITE
+            tileBounds.set((tile.left * scale).toFloat(), (tile.top * scale).toFloat(),
+                ((tile.left + 256) * scale).toFloat(), ((tile.top + 256) * scale).toFloat())
+            canvas.drawBitmap(bitmap, null, tileBounds, paint)
+        }
+        paint.color = primary
+        paint.strokeWidth = 2 * factor
+        paint.style = Paint.Style.STROKE
+        canvas.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+        markers.forEach { marker ->
+            paint.color = Color.WHITE
+            canvas.drawCircle(marker.x, marker.y, 17 * factor, paint)
+            paint.color = if (marker.indices.first() == 0) deepBlue else primary
+            canvas.drawCircle(marker.x, marker.y, 14 * factor, paint)
+            paint.color = Color.WHITE
+            paint.textSize = 13 * factor
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(marker.label, marker.x, marker.y - (paint.ascent() + paint.descent()) / 2, paint)
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) return geometry != null
+        if (event.actionMasked != MotionEvent.ACTION_UP) return true
+        val hit = markers.minByOrNull { kotlin.math.hypot(it.x - event.x, it.y - event.y) } ?: return false
+        if (kotlin.math.hypot(hit.x - event.x, hit.y - event.y) <= 24 * scale) {
+            performClick()
+            onMarkerSelected?.invoke(hit.indices)
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean = super.performClick()
+
+    override fun onDetachedFromWindow() {
+        cancelLoading()
+        executor.shutdownNow()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (executor.isShutdown) executor = Executors.newSingleThreadExecutor()
+        scheduleAutoLoad()
+    }
+
+    companion object {
+        private val cacheLock = Any()
+        private const val TILE_BASE = "https://tile.openstreetmap.org"
+        private const val USER_AGENT = "WhereToGoStudentProject/1.0 (Android; com.example.wheretogo)"
+    }
+}

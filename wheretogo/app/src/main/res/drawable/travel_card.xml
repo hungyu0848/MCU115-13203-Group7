@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/travel_surface" />
-    <stroke android:width="1dp" android:color="@color/travel_outline" />
+    <stroke android:width="@dimen/travel_border_width" android:color="@color/travel_outline" />
     <corners android:radius="@dimen/travel_card_radius" />
 </shape>

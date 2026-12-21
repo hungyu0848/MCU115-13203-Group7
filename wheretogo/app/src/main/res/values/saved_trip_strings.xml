@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="my_trips">我的行程</string>
+    <string name="back_my_trips">‹ 返回我的行程</string>
+    <string name="saved_trip_title">行程詳情</string>
+    <string name="save_trip">儲存行程</string>
+    <string name="trip_saved">已儲存，可在「我的行程」查看。</string>
+    <string name="saved_trips_empty">目前沒有已儲存的行程。</string>
+    <string name="saved_trip_row">行程 %1$d · %2$s\n%3$d 站 · 約 %4$d 分鐘</string>
+    <string name="trip_session_ended">登入狀態已變更，請返回首頁。</string>
+    <string name="delete_trip">刪除行程</string>
+    <string name="delete_trip_confirmation">確定永久刪除行程 %1$d？</string>
+    <string name="trip_deleted">已刪除行程。</string>
+    <string name="trip_missing">找不到這筆行程。</string>
+    <string name="retry_saved_trips">重新載入行程</string>
+</resources>

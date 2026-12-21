@@ -1,9 +1,20 @@
 package com.example.wheretogo
 
+import android.graphics.Color
 import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+
+internal fun ComponentActivity.enableTravelEdgeToEdge() {
+    enableEdgeToEdge(
+        statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, getColor(R.color.travel_background))
+    )
+}
 
 internal fun View.applyTravelInsets(onKeyboardVisibility: (Boolean) -> Unit = {}) {
     ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->

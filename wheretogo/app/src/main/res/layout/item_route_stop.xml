@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/travel_space_small"
+    android:background="@drawable/travel_timeline"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/travel_space_large"
+    android:paddingEnd="@dimen/travel_space_small"
+    android:paddingTop="@dimen/travel_space_small"
+    android:paddingBottom="@dimen/travel_space_small">
+
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:orientation="vertical"
+        android:paddingTop="@dimen/travel_space_small"
+        android:paddingBottom="@dimen/travel_space_small">
+        <TextView android:id="@+id/route_stop_title"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
+        <TextView android:id="@+id/route_stop_details"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/travel_space_xsmall" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton android:id="@+id/route_stop_actions"
+        style="@style/Widget.WhereToGo.Button.Icon"
+        android:layout_width="@dimen/travel_touch_target" android:layout_height="@dimen/travel_touch_target"
+        app:icon="@drawable/ic_stop_actions" />
+</LinearLayout>

@@ -1,0 +1,1385 @@
+package com.example.wheretogo
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
+import android.os.LocaleList
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+import android.widget.RadioGroup
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.ViewModelProvider
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.widget.doAfterTextChanged
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.appcompat.widget.PopupMenu
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+class PlanningActivity : AppCompatActivity() {
+    private val usage by lazy { PageUsage(this) }
+    private lateinit var savedTrips: SavedTripViewModel
+    private lateinit var onlineCatalog: OnlineCatalogViewModel
+    private lateinit var bundled: BundledAttractions
+    private val localSpots get() = if (::bundled.isInitialized) bundled.spots.value ?: PlanningCatalog.attractions
+        else PlanningCatalog.attractions
+    private var restoreRouteWhenLoaded = false
+    private var departureTime: Long? = System.currentTimeMillis() / 60_000 * 60
+    private var explicitDepartureTime = false
+    private val handler = Handler(Looper.getMainLooper())
+    private var locationRequest: CancellationSignal? = null
+    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) findCurrentLocation() else showLocationUnavailable()
+    }
+    private val searchRefresh = Runnable {
+        if (showingSpots) collectConditions(false)?.let { renderSpots(it) }
+        else if (departureSearchOpen && ::weatherPanel.isInitialized) {
+            departureQuery = findViewById<TextInputEditText>(R.id.departure_query).text.toString().trim()
+            renderDepartureSearch()
+        }
+    }
+    private val expandedSpotIds = mutableSetOf<String>()
+    private val selectedOnline = linkedMapOf<String, LocalAttraction>()
+    private var onlineQuery = ""
+    private var departureQuery = ""
+    private var departureSearchOpen = false
+    private var onlineDeparture: Departure? = null
+    private var accountId = -1L
+    private var savedMode = false
+    private var detailId = 0L
+    private var savedInDraft = false
+    private var currentRoute: TripRoute? = null
+    private var titleOverride = ""
+    private var editingSaved = false
+    private var dirty = false
+    private var legacyEstimate = false
+    private var draftOrder = emptyList<LocalAttraction>()
+
+    companion object {
+        const val EXTRA_SAVED_TRIPS = "show_saved_trips"
+        const val EXTRA_TRIP_ID = "saved_trip_id"
+        internal const val EXTRA_FROM_PROFILE = "trips_from_profile"
+    }
+    private lateinit var weatherPanel: WeatherPanelController
+    private var departureIndex = -1
+    private var showingSpots = false
+    private var showingRoute = false
+    private var showStepHeader = true
+    private var showFixedActions = true
+    private var showTravelNavigation = false
+    private var compactKeyboardOpen = false
+    private val selectedIds = mutableSetOf<String>()
+    private val preferenceIds = mapOf(
+        R.id.pref_nature to PlacePreference.NATURE, R.id.pref_history to PlacePreference.HISTORY,
+        R.id.pref_food to PlacePreference.FOOD, R.id.pref_photo to PlacePreference.PHOTOGRAPHY,
+        R.id.pref_outdoors to PlacePreference.OUTDOORS
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        accountId = savedInstanceState?.getLong("draft_account") ?: SavedTripViewModel.activeAccountId(this)
+        if (accountId <= 0 || accountId != SavedTripViewModel.activeAccountId(this)) {
+            finish()
+            return
+        }
+        savedMode = intent.getBooleanExtra(EXTRA_SAVED_TRIPS, false)
+        detailId = if (savedMode) {
+            savedInstanceState?.getLong("saved_detail") ?: intent.getLongExtra(EXTRA_TRIP_ID, 0L)
+        } else 0L
+        savedInDraft = savedInstanceState?.getBoolean("draft_saved") == true
+        titleOverride = savedInstanceState?.getString("v2_trip_title").orEmpty()
+        editingSaved = savedInstanceState?.getBoolean("v2_editing") == true
+        dirty = savedInstanceState?.getBoolean("v2_dirty") == true
+        enableTravelEdgeToEdge()
+        setContentView(R.layout.activity_planning)
+        weatherPanel = WeatherPanelController(this)
+        savedTrips = ViewModelProvider(this)[SavedTripViewModel::class.java]
+        onlineCatalog = ViewModelProvider(this)[OnlineCatalogViewModel::class.java]
+        if (!savedMode || editingSaved) bundled = ViewModelProvider(this)[BundledAttractions::class.java]
+        if (savedInstanceState?.containsKey("departure_time") == true) {
+            departureTime = savedInstanceState.getLong("departure_time").takeIf { it >= 0 }
+        }
+        explicitDepartureTime = savedInstanceState?.getBoolean("departure_explicit") == true
+        updateDepartureTime()
+        findViewById<View>(R.id.trip_datetime).setOnClickListener { pickDepartureTime() }
+        findViewById<View>(R.id.current_location).setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED) findCurrentLocation()
+            else locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        val departureQueryField = findViewById<TextInputEditText>(R.id.departure_query)
+        configurePlaceSearch(departureQueryField, R.id.departure_search)
+        configurePlaceSearch(findViewById(R.id.spot_query), R.id.spot_search)
+        findViewById<View>(R.id.save_trip).setOnClickListener {
+            val route = currentRoute ?: return@setOnClickListener
+            val title = effectiveTitle()
+            val id = detailId
+            if (!editingSaved) savedTrips.save(accountId, route, routeEstimateMethod(route), title)
+            else if (id > 0) MaterialAlertDialogBuilder(this).setMessage(R.string.v2_replace)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    savedTrips.save(accountId, route, routeEstimateMethod(route), title, id)
+                }.show()
+        }
+        findViewById<View>(R.id.rename_trip).setOnClickListener {
+            editText(R.string.v2_rename, effectiveTitle(), false, R.string.v2_name_invalid,
+                { it.isNotBlank() && it.length <= 80 }) {
+                titleOverride = it
+                markDirty()
+                findViewById<TextView>(R.id.route_title).text = it
+            }
+        }
+        findViewById<View>(R.id.edit_trip).setOnClickListener { startSavedEdit() }
+        findViewById<View>(R.id.share_trip).setOnClickListener { currentRoute?.let(::previewTripText) }
+        findViewById<View>(R.id.delete_trip).setOnClickListener {
+            val id = detailId
+            if (savedMode && id > 0) MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.delete_trip)
+                .setMessage(getString(R.string.delete_trip_confirmation, id))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.delete_trip) { _, _ -> savedTrips.delete(accountId, id) }
+                .show()
+        }
+        findViewById<View>(R.id.retry_saved_trips).setOnClickListener { savedTrips.load(accountId) }
+        if (savedMode) bindTravelNavigation(R.id.my_trips) { id ->
+            if (id == R.id.nav_home) returnToHome()
+            else if (intent.getBooleanExtra(EXTRA_FROM_PROFILE, false)) finish()
+            else returnToHome(openProfile = true)
+        }
+        findViewById<View>(R.id.planning_insets).applyTravelInsets { keyboardVisible ->
+            val compact = keyboardVisible && resources.configuration.screenHeightDp < 480
+            if (compact != compactKeyboardOpen) {
+                compactKeyboardOpen = compact
+                updateChromeVisibility()
+            }
+        }
+        setOptionalOpen(savedInstanceState?.getBoolean("optional_open") == true)
+        findViewById<View>(R.id.optional_toggle).setOnClickListener {
+            setOptionalOpen(!findViewById<View>(R.id.optional_panel).isVisible)
+        }
+        val departure = findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
+        departure.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line,
+            PlanningCatalog.departures.map { it.name }))
+        departure.setOnItemClickListener { _, _, position, _ ->
+            departureIndex = position
+            onlineDeparture = null
+            findViewById<TextInputLayout>(R.id.departure_layout).error = null
+        }
+        findViewById<View>(R.id.departure_search_toggle).setOnClickListener {
+            setDepartureSearchOpen(!departureSearchOpen)
+            if (departureSearchOpen) {
+                if (departureQueryField.requestFocus()) departureQueryField.post {
+                    if (departureQueryField.isShown && departureQueryField.hasFocus()) {
+                        WindowCompat.getInsetsController(window, departureQueryField).show(WindowInsetsCompat.Type.ime())
+                    }
+                }
+            } else hideKeyboard()
+        }
+        findViewById<View>(R.id.departure_search).setOnClickListener {
+            hideKeyboard()
+            departureQuery = departureQueryField.text.toString().trim()
+            if (departureQuery.isBlank()) renderDepartureSearch(R.string.online_keyword_required)
+            else {
+                onlineCatalog.load()
+                renderDepartureSearch()
+            }
+        }
+        findViewById<ChipGroup>(R.id.budget_choices).setOnCheckedStateChangeListener { _, checked ->
+            findViewById<View>(R.id.custom_budget_layout).visibility =
+                if (R.id.budget_custom in checked) View.VISIBLE else View.GONE
+            findViewById<TextInputLayout>(R.id.custom_budget_layout).error = null
+        }
+        findViewById<MaterialButton>(R.id.conditions_next).setOnClickListener {
+            if (!editingSaved && !explicitDepartureTime) {
+                departureTime = System.currentTimeMillis() / 60_000 * 60
+                updateDepartureTime()
+            }
+            if (!editingSaved && explicitDepartureTime &&
+                (departureTime ?: 0) < System.currentTimeMillis() / 60_000 * 60) {
+                Toast.makeText(this, R.string.v2_date_past, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val conditions = collectConditions(true)
+            if (conditions != null) {
+                if (currentRoute != null && currentRoute?.conditions != conditions) markDirty()
+                showSpots(conditions)
+            }
+        }
+        findViewById<MaterialButton>(R.id.planning_back).setOnClickListener { goBack() }
+        findViewById<MaterialButton>(R.id.spot_search).setOnClickListener {
+            hideKeyboard()
+            collectConditions(false)?.let { renderSpots(it) }
+        }
+        findViewById<View>(R.id.online_search).setOnClickListener {
+            hideKeyboard()
+            onlineQuery = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
+            val conditions = collectConditions(false) ?: return@setOnClickListener
+            if (onlineQuery.isBlank()) {
+                renderOnlineSpots(conditions, R.string.online_keyword_required)
+            } else {
+                ProjectRecords.usage(this, "online_search")
+                onlineCatalog.load()
+                renderOnlineSpots(conditions)
+            }
+        }
+        findViewById<MaterialButton>(R.id.arrange_route).setOnClickListener {
+            ProjectRecords.usage(this, "arrange_route")
+            arrangeRoute()
+        }
+        findViewById<View>(R.id.auto_route).setOnClickListener {
+            if (::bundled.isInitialized && bundled.spots.value == null) {
+                showRouteError(getString(R.string.v2_catalog_loading))
+                return@setOnClickListener
+            }
+            val conditions = collectConditions(true) ?: return@setOnClickListener
+            val route = RoutePlanner.automatic(conditions, localSpots)
+            if (route == null) showRouteError(getString(R.string.v2_auto_empty))
+            else {
+                ProjectRecords.usage(this, "auto_arrange_route")
+                markDirty()
+                selectedIds.clear()
+                selectedIds.addAll(route.stops.map { it.id })
+                selectedOnline.clear()
+                showRoute(route)
+            }
+        }
+        val routeMap = findViewById<RouteMapView>(R.id.route_map)
+        routeMap.onStateChanged = { state ->
+            findViewById<TextView>(R.id.map_status).setText(when (state) {
+                MapLoadState.IDLE -> R.string.map_idle
+                MapLoadState.LOADING -> R.string.map_loading
+                MapLoadState.READY -> R.string.map_ready
+                MapLoadState.FAILED -> R.string.map_failed
+            })
+            findViewById<MaterialButton>(R.id.load_route_map).apply {
+                isEnabled = state != MapLoadState.LOADING && state != MapLoadState.READY
+                setText(if (state == MapLoadState.FAILED) R.string.map_retry else R.string.map_load)
+            }
+        }
+        findViewById<MaterialButton>(R.id.load_route_map).setOnClickListener { routeMap.loadVisibleTiles() }
+        findViewById<MaterialButton>(R.id.map_copyright).setOnClickListener {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright"))) }
+            catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, R.string.browser_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = goBack()
+        })
+        if (savedMode && !editingSaved) showSavedList()
+        else {
+            usage.show("conditions")
+            if (savedInstanceState != null) restoreDraft(savedInstanceState)
+        }
+        savedTrips.state.observe(this) { renderSavedState(it) }
+        onlineCatalog.state.observe(this) {
+            if (showingSpots) collectConditions(false)?.let { conditions -> renderOnlineSpots(conditions) }
+            else if ((!savedMode || editingSaved) && !showingRoute && departureSearchOpen) renderDepartureSearch()
+        }
+        if (::bundled.isInitialized) observeBundled()
+        if (savedMode && savedTrips.state.value?.records == null) savedTrips.load(accountId)
+    }
+
+    private fun observeBundled() {
+        bundled.spots.observe(this) {
+            if (restoreRouteWhenLoaded) {
+                restoreRouteWhenLoaded = false
+                arrangeRoute()
+            } else if (showingRoute) currentRoute?.let(::renderRestArea)
+            else if (showingSpots) collectConditions(false)?.let(::renderSpots)
+            else if (departureSearchOpen) renderDepartureSearch()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // This non-exported screen can only continue with an active local session.
+        if (accountId > 0 && accountId == SavedTripViewModel.activeAccountId(this)) usage.resume()
+        else finish()
+        if (showingRoute) findViewById<RouteMapView>(R.id.route_map).apply {
+            if (loadState == MapLoadState.IDLE) loadVisibleTiles()
+        }
+    }
+
+    override fun onPause() {
+        usage.pause()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        findViewById<View>(R.id.trip_save_status)?.cancelCompletionAnimation()
+        locationRequest?.cancel()
+        locationRequest = null
+        findViewById<MaterialButton>(R.id.current_location)?.apply {
+            isEnabled = true
+            setText(R.string.v2_location)
+        }
+        if (::weatherPanel.isInitialized) {
+            weatherPanel.cancel()
+            findViewById<RouteMapView>(R.id.route_map).cancelLoading()
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (::weatherPanel.isInitialized) weatherPanel.close()
+        findViewById<RouteMapView>(R.id.route_map)?.apply {
+            onStateChanged = null
+            onMarkerSelected = null
+        }
+        super.onDestroy()
+    }
+
+    private fun collectConditions(showErrors: Boolean): TripConditions? {
+        val departure = onlineDeparture ?: PlanningCatalog.departures.getOrNull(departureIndex)
+        if (departure == null) {
+            if (showErrors) {
+                findViewById<TextInputLayout>(R.id.departure_layout).error = getString(R.string.departure_error)
+                findViewById<View>(R.id.departure_choice).requestFocus()
+            }
+            return null
+        }
+        val budget = when (findViewById<ChipGroup>(R.id.budget_choices).checkedChipId) {
+            R.id.budget_300 -> 300
+            R.id.budget_500 -> 500
+            R.id.budget_1000 -> 1000
+            else -> ConditionsInput.parseBudgetTwd(findViewById<TextInputEditText>(R.id.custom_budget).text.toString())
+        }
+        if (budget == null) {
+            if (showErrors) {
+                findViewById<TextInputLayout>(R.id.custom_budget_layout).error = getString(R.string.budget_error)
+                findViewById<View>(R.id.custom_budget).requestFocus()
+            }
+            return null
+        }
+        val rawTransportCost = findViewById<TextInputEditText>(R.id.transport_cost).text.toString().trim()
+        val transportCost = ConditionsInput.parseBudgetTwd(rawTransportCost)
+        val rawMealCost = findViewById<TextInputEditText>(R.id.meal_cost).text.toString().trim()
+        val mealCost = ConditionsInput.parseBudgetTwd(rawMealCost)
+        val mealError = rawMealCost.isNotEmpty() && mealCost == null
+        if (showErrors) {
+            findViewById<TextInputLayout>(R.id.meal_cost_layout).error =
+                if (mealError) getString(R.string.budget_error) else null
+            if (mealError) {
+                setOptionalOpen(true)
+                findViewById<View>(R.id.meal_cost).requestFocus()
+            }
+        }
+        if (mealError) return null
+        val transportError = when {
+            rawTransportCost.isNotEmpty() && transportCost == null -> R.string.budget_error
+            else -> null
+        }
+        if (showErrors) {
+            findViewById<TextInputLayout>(R.id.transport_cost_layout).error =
+                transportError?.let { getString(it) }
+            if (transportError != null) {
+                setOptionalOpen(true)
+                findViewById<View>(R.id.transport_cost).requestFocus()
+            }
+        }
+        if (transportError != null) return null
+        val time = when (findViewById<RadioGroup>(R.id.time_choices).checkedRadioButtonId) {
+            R.id.time_two -> AvailableTime.TWO_HOURS
+            R.id.time_day -> AvailableTime.ONE_DAY
+            else -> AvailableTime.HALF_DAY
+        }
+        val preferences = preferenceIds.filterKeys { findViewById<Chip>(it).isChecked }.values.toSet()
+        if (departureTime == null && !editingSaved) {
+            if (showErrors) Toast.makeText(this, R.string.v2_date_missing, Toast.LENGTH_SHORT).show()
+            return null
+        }
+        return TripConditions(departure, time, budget, preferences, transportCost, departureTime, mealCost)
+    }
+
+    private fun setOptionalOpen(open: Boolean) {
+        findViewById<View>(R.id.optional_panel).isVisible = open
+        findViewById<MaterialButton>(R.id.optional_toggle).setText(
+            if (open) R.string.travel_optional_close else R.string.travel_optional_open)
+    }
+
+    private fun renderPlanningChrome(
+        step: Int?, showSave: Boolean = false, showEdit: Boolean = false, showNavigation: Boolean = false
+    ) {
+        findViewById<TextView>(R.id.route_step).apply {
+            if (step != null) setText(when (step) {
+                1 -> R.string.planning_step
+                2 -> R.string.spots_step
+                else -> R.string.route_step
+            })
+        }
+        findViewById<LinearProgressIndicator>(R.id.planning_progress).apply {
+            if (step != null) progress = step
+        }
+        findViewById<View>(R.id.conditions_next).isVisible = step == 1
+        findViewById<View>(R.id.selected_count).isVisible = step == 2
+        findViewById<View>(R.id.arrange_route).isVisible = step == 2
+        findViewById<View>(R.id.save_trip).isVisible = showSave
+        findViewById<View>(R.id.edit_trip).isVisible = showEdit
+        showStepHeader = step != null
+        showFixedActions = step == 1 || step == 2 || showSave || showEdit
+        showTravelNavigation = showNavigation
+        updateChromeVisibility()
+    }
+
+    private fun updateChromeVisibility() {
+        findViewById<View>(R.id.planning_back).isVisible = !compactKeyboardOpen && !showTravelNavigation
+        findViewById<View>(R.id.route_step).isVisible = showStepHeader && !compactKeyboardOpen
+        findViewById<View>(R.id.planning_progress).isVisible = showStepHeader && !compactKeyboardOpen
+        findViewById<View>(R.id.planning_actions).isVisible = showFixedActions && !compactKeyboardOpen
+        findViewById<View>(R.id.travel_navigation).isVisible = showTravelNavigation
+    }
+
+    private fun updateDepartureTime() {
+        findViewById<MaterialButton>(R.id.trip_datetime).text = departureTime?.let {
+            getString(R.string.v2_date, TripClock.format(it))
+        } ?: getString(R.string.v2_date_missing)
+    }
+
+    private fun pickDepartureTime(afterPick: (() -> Unit)? = null) {
+        val now = System.currentTimeMillis() / 60_000 * 60
+        val date = Calendar.getInstance(TimeZone.getTimeZone("Asia/Taipei")).apply {
+            timeInMillis = (departureTime ?: now).coerceAtLeast(now) * 1000
+        }
+        DatePickerDialog(this, { _, year, month, day ->
+            TimePickerDialog(this, { _, hour, minute ->
+                date.clear()
+                date.set(year, month, day, hour, minute)
+                val chosen = date.timeInMillis / 1000
+                if (chosen < System.currentTimeMillis() / 60_000 * 60) {
+                    Toast.makeText(this, R.string.v2_date_past, Toast.LENGTH_SHORT).show()
+                } else {
+                    departureTime = chosen
+                    explicitDepartureTime = true
+                    if (editingSaved || currentRoute != null) markDirty()
+                    updateDepartureTime()
+                    afterPick?.invoke()
+                }
+            }, date.get(Calendar.HOUR_OF_DAY), date.get(Calendar.MINUTE), true).show()
+        }, date.get(Calendar.YEAR), date.get(Calendar.MONTH), date.get(Calendar.DAY_OF_MONTH)).show()
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun findCurrentLocation() {
+        val manager = getSystemService(LocationManager::class.java)
+        val provider = manager.getProviders(true).firstOrNull { it == "fused" }
+            ?: manager.getProviders(true).firstOrNull { it == LocationManager.NETWORK_PROVIDER }
+        if (provider == null) { showLocationUnavailable(); return }
+        val button = findViewById<MaterialButton>(R.id.current_location)
+        button.isEnabled = false
+        button.setText(R.string.v2_locating)
+        val request = CancellationSignal()
+        locationRequest = request
+        fun finishLocation() {
+            locationRequest = null
+            button.isEnabled = true
+            button.setText(R.string.v2_location)
+        }
+        try {
+            LocationManagerCompat.getCurrentLocation(manager, provider, request, ContextCompat.getMainExecutor(this)) { location ->
+                if (locationRequest === request) {
+                    finishLocation()
+                    if (location == null) showLocationUnavailable()
+                    else setDeparture(Departure(getString(R.string.v2_location), location.latitude, location.longitude))
+                }
+            }
+            handler.postDelayed({
+                if (locationRequest === request) {
+                    request.cancel()
+                    finishLocation()
+                    showLocationUnavailable()
+                }
+            }, 10_000)
+        } catch (_: RuntimeException) {
+            request.cancel()
+            finishLocation()
+            showLocationUnavailable()
+        }
+    }
+
+    private fun showLocationUnavailable() {
+        Toast.makeText(this, R.string.v2_location_unavailable, Toast.LENGTH_LONG).show()
+    }
+
+    private fun setDeparture(value: Departure) {
+        onlineDeparture = value
+        departureIndex = -1
+        findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice).setText(value.name, false)
+        findViewById<TextInputLayout>(R.id.departure_layout).error = null
+        setDepartureSearchOpen(false)
+    }
+
+    private fun setDepartureSearchOpen(open: Boolean) {
+        departureSearchOpen = open
+        findViewById<View>(R.id.departure_search_panel).visibility = if (open) View.VISIBLE else View.GONE
+        findViewById<MaterialButton>(R.id.departure_search_toggle).setText(
+            if (open) R.string.departure_search_hide else R.string.departure_search_show)
+        if (open) renderDepartureSearch()
+    }
+
+    private fun configurePlaceSearch(field: TextInputEditText, searchButtonId: Int) {
+        field.apply {
+            imeHintLocales = LocaleList(Locale.TAIWAN, Locale.getDefault())
+            doAfterTextChanged {
+                handler.removeCallbacks(searchRefresh)
+                handler.postDelayed(searchRefresh, 350)
+            }
+            setOnEditorActionListener { _, action, _ ->
+                action == EditorInfo.IME_ACTION_SEARCH && findViewById<View>(searchButtonId).performClick()
+            }
+        }
+    }
+
+    private fun renderDepartureSearch(hint: Int? = null) {
+        val state = onlineCatalog.state.value
+        val onlineResults = if (state is OnlineCatalogViewModel.State.Ready) {
+            OnlineAttractions.departures(state.spots, departureQuery)
+        } else emptyList()
+        val results = (OnlineAttractions.departures(localSpots, departureQuery) + onlineResults)
+            .distinctBy { it.location.name }
+        val status = hint ?: when {
+            departureQuery.isBlank() -> null
+            results.isNotEmpty() -> null
+            state == OnlineCatalogViewModel.State.Loading -> R.string.online_loading
+            state == OnlineCatalogViewModel.State.Failed -> R.string.departure_search_failed
+            state !is OnlineCatalogViewModel.State.Ready -> null
+            results.isEmpty() -> R.string.departure_search_empty
+            else -> R.string.departure_search_found
+        }
+        findViewById<TextView>(R.id.departure_search_status).apply {
+            visibility = if (status == null) View.GONE else View.VISIBLE
+            text = status?.let { getString(it) }.orEmpty()
+        }
+        val list = findViewById<LinearLayout>(R.id.departure_results)
+        list.removeAllViews()
+        results.forEach { spot ->
+            list.addView(MaterialButton(this).apply {
+                text = listOf(spot.location.name, spot.address).filter { it.isNotBlank() }.joinToString("\n")
+                setOnClickListener {
+                    setDeparture(spot.location)
+                }
+            })
+        }
+    }
+
+    private fun showSpots(conditions: TripConditions) {
+        usage.show("spots")
+        hideKeyboard()
+        weatherPanel.cancel()
+        findViewById<RouteMapView>(R.id.route_map).cancelLoading()
+        showingRoute = false
+        findViewById<View>(R.id.route_panel).visibility = View.GONE
+        showingSpots = true
+        renderPlanningChrome(2)
+        findViewById<View>(R.id.conditions_panel).visibility = View.GONE
+        findViewById<View>(R.id.spots_panel).visibility = View.VISIBLE
+        findViewById<MaterialButton>(R.id.planning_back).setText(R.string.back_conditions)
+        findViewById<TextView>(R.id.conditions_summary).text = buildString {
+            append(getString(R.string.conditions_summary,
+                conditions.departure.name, conditions.availableTime.minutes, conditions.budgetTwd))
+            conditions.transportCostTwd?.let { append("\n").append(getString(R.string.transport_cost_reserved, it)) }
+        }
+        renderSpots(conditions)
+        renderOnlineSpots(conditions)
+        findViewById<View>(R.id.planning_root).scrollTo(0, 0)
+    }
+
+    private fun renderSpots(conditions: TripConditions) {
+        findViewById<TextView>(R.id.catalog_source).text = buildString {
+            if (bundled.spots.value == null) appendLine(getString(R.string.v2_catalog_loading))
+            else if (localSpots.size == PlanningCatalog.attractions.size) appendLine(getString(R.string.v2_catalog_fallback))
+            append(getString(R.string.v2_attribution, localSpots.size))
+        }
+        val query = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
+        val recommended = PlanningCatalog.recommend(conditions, query, localSpots)
+        val results = if (query.isBlank()) recommended else (recommended + localSpots.filter {
+            PlanningCatalog.matches(it, query) && PlanningCatalog.distanceKm(conditions.departure, it.location) > .05
+        }).distinctBy { it.id }
+        val list = findViewById<LinearLayout>(R.id.spot_list)
+        findViewById<View>(R.id.spots_empty).visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
+        val cards = ((draftOrder.filterNot { it.isRest || it.id.startsWith(OnlineAttractions.PREFIX) } + localSpots)
+            .filter { it.id in selectedIds } +
+            results.take(35)).distinctBy { it.id }
+        renderSpotCards(list, conditions, cards)
+        renderCount()
+    }
+
+    private fun renderOnlineSpots(conditions: TripConditions, hint: Int? = null) {
+        val state = onlineCatalog.state.value
+        val results = if (state is OnlineCatalogViewModel.State.Ready) {
+            OnlineAttractions.search(state.spots, onlineQuery, conditions.departure)
+        } else emptyList()
+        val status = hint ?: when {
+            onlineQuery.isBlank() -> null
+            state == OnlineCatalogViewModel.State.Loading -> R.string.online_loading
+            state == OnlineCatalogViewModel.State.Failed -> R.string.online_failed
+            state !is OnlineCatalogViewModel.State.Ready -> null
+            results.isEmpty() -> R.string.online_empty
+            else -> R.string.online_found
+        }
+        findViewById<TextView>(R.id.online_status).apply {
+            visibility = if (status == null) View.GONE else View.VISIBLE
+            text = status?.let { getString(it) }.orEmpty()
+        }
+        val list = findViewById<LinearLayout>(R.id.online_spot_list)
+        renderSpotCards(list, conditions, (selectedOnline.values + results).distinctBy { it.id })
+    }
+
+    private fun renderSpotCards(list: LinearLayout, conditions: TripConditions, spots: List<LocalAttraction>) {
+        if (list.childCount > spots.size) list.removeViews(spots.size, list.childCount - spots.size)
+        spots.forEachIndexed { index, spot ->
+            val row = list.getChildAt(index) ?: layoutInflater.inflate(R.layout.item_local_attraction, list, false)
+                .also { list.addView(it) }
+            bindSpotCard(row, conditions, spot)
+        }
+    }
+
+    private fun bindSpotCard(card: View, conditions: TripConditions, spot: LocalAttraction) {
+        val online = spot.id.startsWith(OnlineAttractions.PREFIX)
+        if (card.tag != spot.id) card.clearFocus()
+        card.tag = spot.id
+        val check = card.findViewById<MaterialCheckBox>(R.id.spot_checked)
+        // Repeated row IDs must not overwrite each other during Android view-state restore.
+        check.isSaveEnabled = false
+        check.setOnCheckedChangeListener(null)
+        check.text = spot.location.name
+        check.isChecked = spot.id in selectedIds
+        card.isActivated = check.isChecked
+        check.setOnCheckedChangeListener { _, checked ->
+            card.isActivated = checked
+            if (checked) selectedIds.add(spot.id) else {
+                selectedIds.remove(spot.id)
+                draftOrder = draftOrder.filterNot { it.id == spot.id }
+            }
+            if (online) {
+                if (checked) selectedOnline[spot.id] = spot else selectedOnline.remove(spot.id)
+            }
+            markDirty()
+            renderCount()
+        }
+        val distance = PlanningCatalog.distanceKm(conditions.departure, spot.location)
+        val address = spot.address.ifBlank { getString(R.string.online_no_address) }
+        val fee = if (!spot.feeKnown || online) getString(R.string.spot_fee_unknown)
+            else getString(R.string.spot_fee, spot.admissionTwd)
+        card.findViewById<TextView>(R.id.spot_summary).text =
+            getString(R.string.spot_summary, address, distance, spot.visitMinutes, fee)
+
+        val details = card.findViewById<TextView>(R.id.spot_details)
+        details.text = buildString {
+            spot.details?.let {
+                val setting = when (it.setting) {
+                    "INDOOR" -> R.string.v2_indoor
+                    "OUTDOOR" -> R.string.v2_outdoor
+                    else -> R.string.v2_setting_unknown
+                }
+                append(getString(R.string.v2_spot_metadata, it.description,
+                    it.hours.ifBlank { getString(R.string.v2_hours_unknown) }, getString(setting), it.updated))
+                append("\n").append(getString(if (it.estimatedStay) R.string.v2_stay_estimated else R.string.v2_stay_official))
+            }
+            val matching = spot.preferences.count { it in conditions.preferences }
+            if (matching > 0) {
+                if (isNotEmpty()) appendLine()
+                append(getString(R.string.v2_matching, matching))
+            }
+        }
+        details.isVisible = details.text.isNotBlank()
+        val extra = card.findViewById<View>(R.id.spot_extra)
+        val toggle = card.findViewById<MaterialButton>(R.id.spot_more)
+        fun updateDisclosure() {
+            val expanded = spot.id in expandedSpotIds
+            extra.isVisible = expanded
+            toggle.setText(if (expanded) R.string.spot_less else R.string.spot_more)
+            toggle.contentDescription = getString(
+                if (expanded) R.string.spot_less_for else R.string.spot_more_for,
+                spot.location.name
+            )
+        }
+        updateDisclosure()
+        toggle.setOnClickListener {
+            if (!expandedSpotIds.add(spot.id)) expandedSpotIds.remove(spot.id)
+            updateDisclosure()
+        }
+        card.findViewById<MaterialButton>(R.id.spot_source).setOnClickListener {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(spot.sourceUrl))) }
+            catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, R.string.browser_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun renderCount() {
+        val canArrange = selectedIds.isNotEmpty() || draftOrder.any { it.isRest }
+        findViewById<TextView>(R.id.selected_count).text = if (canArrange)
+            getString(R.string.selected_count, selectedIds.size) else getString(R.string.spots_select_hint)
+        findViewById<View>(R.id.arrange_route).isEnabled = canArrange
+        findViewById<View>(R.id.route_error).visibility = View.GONE
+    }
+
+    private fun arrangeRoute() {
+        val conditions = collectConditions(false)
+        if (conditions == null) { showConditions(); collectConditions(true); return }
+        val selected = (draftOrder + localSpots + selectedOnline.values).distinctBy { it.id }
+            .filter { it.id in selectedIds && !it.isRest }
+        if (selected.size != selectedIds.size) {
+            selectedIds.retainAll(selected.map { it.id }.toSet())
+            renderCount()
+            showRouteError(getString(R.string.route_selection_changed))
+            return
+        }
+        val order = draftOrder.filter { it.isRest || it.id in selectedIds }
+        val existing = order.mapTo(mutableSetOf()) { it.id }
+        val withExistingRest = order + selected.filterNot { it.id in existing }
+        val result = if (draftOrder.isEmpty()) RoutePlanner.arrange(conditions, selected)
+            else RoutePlanner.inOrder(conditions, withExistingRest)
+        when (result) {
+            RouteResult.NoSelection -> showRouteError(getString(R.string.route_no_selection))
+            is RouteResult.Ready -> showRoute(result.route)
+            is RouteResult.ExceedsLimits -> showRoute(result.route)
+        }
+    }
+
+    private fun showRouteError(message: String) {
+        findViewById<TextView>(R.id.route_error).apply { text = message; visibility = View.VISIBLE }
+        findViewById<View>(R.id.planning_root).scrollTo(0, 0)
+    }
+
+    private fun showRoute(route: TripRoute, savedMethod: String? = null) {
+        usage.show(if (savedMode) "saved_trip_detail" else "route")
+        hideKeyboard()
+        currentRoute = route
+        if (!savedMode || editingSaved) draftOrder = route.stops
+        val arrivals = route.arrivals()
+        weatherPanel.setStops(route.stops, arrivals)
+        showingRoute = true
+        showingSpots = false
+        findViewById<View>(R.id.conditions_panel).visibility = View.GONE
+        findViewById<View>(R.id.spots_panel).visibility = View.GONE
+        findViewById<View>(R.id.route_panel).visibility = View.VISIBLE
+        findViewById<View>(R.id.saved_trips_panel).visibility = View.GONE
+        findViewById<MaterialButton>(R.id.planning_back).setText(if (savedMode) R.string.back_my_trips else R.string.back_spots)
+        findViewById<TextView>(R.id.route_title).text = titleOverride.ifBlank {
+            getString(if (savedMode && !editingSaved) R.string.saved_trip_title else R.string.route_title)
+        }
+        val canEdit = !savedMode || editingSaved
+        renderPlanningChrome(if (canEdit) 3 else null, showSave = canEdit, showEdit = !canEdit)
+        findViewById<View>(R.id.delete_trip).visibility = if (savedMode && !editingSaved) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.rename_trip).visibility = if (canEdit) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.route_estimate_method).text = savedMethod ?: routeEstimateMethod(route)
+        savedTrips.state.value?.let { renderRouteSaveState(it) }
+        renderRestArea(route)
+        findViewById<TextView>(R.id.route_summary).text =
+            getString(R.string.travel_route_overview, route.stops.size, route.totalMinutes)
+        findViewById<TextView>(R.id.route_overview_details).text = buildString {
+            append(getString(R.string.travel_route_duration, route.travelMinutes, route.visitMinutes))
+            append("\n").append(getString(R.string.travel_route_known_admission, route.admissionTwd))
+            route.conditions.transportCostTwd?.let {
+                append("\n").append(getString(R.string.transport_cost_reserved, it))
+            }
+            route.conditions.mealCostTwd?.let { append("\n").append(getString(R.string.v2_meal_amount, it)) }
+            append("\n").append(getString(R.string.v2_total_cost, route.knownCostTwd))
+            append("\n").append(route.conditions.departureEpochSeconds?.let {
+                getString(R.string.v2_date, TripClock.format(it))
+            } ?: getString(R.string.v2_date_missing))
+        }
+        renderRouteStops(route, arrivals, canEdit)
+        findViewById<View>(R.id.route_edit_controls).isVisible = canEdit
+        findViewById<View>(R.id.route_add_stops).setOnClickListener {
+            if (savedTrips.state.value?.busy != true) showSpots(route.conditions)
+        }
+        findViewById<View>(R.id.route_edit_conditions).setOnClickListener {
+            if (savedTrips.state.value?.busy != true) showConditions()
+        }
+        val warnings = buildList {
+            if (!legacyEstimate) {
+                val time = route.totalMinutes - route.conditions.availableTime.minutes
+                val cost = route.knownCostTwd - route.conditions.budgetTwd
+                if (time > 0) add(getString(R.string.v2_warning_time, time))
+                if (cost > 0) add(getString(R.string.v2_warning_budget, cost))
+            }
+            route.stops.forEachIndexed { index, stop ->
+                if (TripClock.isOpen(stop, arrivals.getOrNull(index)) == false) {
+                    add(getString(R.string.v2_warning_closed, stop.location.name))
+                }
+            }
+        }.joinToString("\n")
+        findViewById<TextView>(R.id.route_limit_warning).apply {
+            text = warnings
+            isVisible = warnings.isNotEmpty()
+        }
+        findViewById<View>(R.id.route_navigation).setOnClickListener { showNavigationOptions(route, arrivals) }
+        findViewById<TextView>(R.id.route_return).setText(
+            if (legacyEstimate) R.string.v2_legacy_return else R.string.v2_outbound)
+        findViewById<RouteMapView>(R.id.route_map).apply {
+            onMarkerSelected = { indices ->
+                val sections = indices.map { index ->
+                    val spot = route.stops.getOrNull(index - 1)
+                    if (spot == null) getString(R.string.route_start, route.conditions.departure.name)
+                    else buildString {
+                        append(getString(R.string.v2_pass, index, spot.location.name, spot.visitMinutes))
+                        if (spot.address.isNotBlank()) append("\n").append(spot.address)
+                        spot.details?.description?.takeIf { it.isNotBlank() }?.let { append("\n").append(it) }
+                        arrivals.getOrNull(index - 1)?.let { time ->
+                            append("\n").append(getString(R.string.v2_arrival, TripClock.format(time),
+                                TripClock.format(time + spot.visitMinutes * 60L)))
+                        }
+                    }
+                }
+                MaterialAlertDialogBuilder(this@PlanningActivity).setTitle(R.string.route_map_label)
+                    .setMessage(sections.joinToString("\n\n"))
+                    .setPositiveButton(android.R.string.ok, null).show()
+            }
+            setRoute(route)
+        }
+        findViewById<View>(R.id.planning_root).scrollTo(0, 0)
+    }
+
+    private fun renderRouteStops(route: TripRoute, arrivals: List<Long>, canEdit: Boolean) {
+        val list = findViewById<LinearLayout>(R.id.route_stop_list)
+        list.removeAllViews()
+        val departure = layoutInflater.inflate(R.layout.item_route_stop, list, false)
+        departure.findViewById<TextView>(R.id.route_stop_title).text =
+            getString(R.string.travel_route_departure, route.conditions.departure.name)
+        departure.findViewById<View>(R.id.route_stop_details).isVisible = false
+        departure.findViewById<View>(R.id.route_stop_actions).isVisible = false
+        list.addView(departure)
+        route.stops.forEachIndexed { index, stop ->
+            val row = layoutInflater.inflate(R.layout.item_route_stop, list, false)
+            val title = if (stop.isRest) R.string.travel_route_rest_title else R.string.travel_route_stop_title
+            row.findViewById<TextView>(R.id.route_stop_title).text = getString(title, index + 1, stop.location.name)
+            row.findViewById<TextView>(R.id.route_stop_details).text = buildList {
+                arrivals.getOrNull(index)?.let { time ->
+                    add(getString(R.string.v2_arrival, TripClock.format(time),
+                        TripClock.format(time + stop.visitMinutes * 60L)))
+                }
+                add(when {
+                    stop.isRest -> getString(R.string.travel_route_rest, stop.visitMinutes)
+                    stop.feeKnown -> getString(R.string.travel_route_stay, stop.visitMinutes, stop.admissionTwd)
+                    else -> getString(R.string.travel_route_stay_unknown, stop.visitMinutes)
+                })
+                if (stop.address.isNotBlank()) add(stop.address)
+                else if (!stop.feeKnown) add(getString(R.string.online_no_address))
+                if (!stop.isRest) add(stop.details?.hours?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.v2_hours_unknown))
+            }.joinToString("\n")
+            row.findViewById<View>(R.id.route_stop_actions).apply {
+                contentDescription = getString(R.string.travel_stop_actions_for, stop.location.name)
+                setOnClickListener { showStopMenu(this, route, index, canEdit) }
+            }
+            list.addView(row)
+        }
+    }
+
+    private fun showNavigationOptions(route: TripRoute, arrivals: List<Long>) {
+        val next = arrivals.indexOfFirst { it >= System.currentTimeMillis() / 1000 }
+        val nextStop = if (arrivals.isEmpty()) route.stops.firstOrNull() else route.stops.getOrNull(next)
+        val segments = ExternalMap.itinerary(route.conditions.departure, route.stops.map { it.location })
+        val destinations = buildList {
+            nextStop?.let {
+                add(getString(R.string.travel_next_destination, it.location.name) to ExternalMap.navigate(it.location))
+            }
+            segments.forEachIndexed { index, url ->
+                val label = if (segments.size == 1) getString(R.string.v2_all_stops) else
+                    getString(R.string.v2_map_segment, index + 1)
+                add(label to url)
+            }
+            route.stops.forEach { stop ->
+                add(getString(R.string.route_open_external_map, stop.location.name) to ExternalMap.navigate(stop.location))
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.travel_navigation_options)
+            .setItems(destinations.map { it.first }.toTypedArray()) { _, which ->
+                openGoogleMaps(destinations[which].second)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openGoogleMaps(url: String) {
+        MaterialAlertDialogBuilder(this).setMessage(R.string.v2_maps_mode)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val link = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                try {
+                    startActivity(Intent(link).setPackage("com.google.android.apps.maps"))
+                } catch (_: ActivityNotFoundException) {
+                    try { startActivity(link) } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this, R.string.route_external_map_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.show()
+    }
+
+    private fun renderRestArea(route: TripRoute) {
+        val added = route.stops.firstOrNull { it.isRest }
+        val canEdit = !savedMode || editingSaved
+        val suggestion = if (added == null && canEdit) RestArea.suggest(route, localSpots) else null
+        val proposed = suggestion?.stops?.firstOrNull { it.isRest }
+        val controls = findViewById<View>(R.id.rest_controls)
+        controls.visibility = if (added != null || proposed != null) View.VISIBLE else View.GONE
+        if (controls.visibility == View.GONE) return
+        findViewById<TextView>(R.id.rest_hint).text = if (suggestion != null && proposed != null) {
+            getString(R.string.rest_suggestion, proposed.location.name, proposed.visitMinutes, suggestion.totalMinutes)
+        } else getString(R.string.rest_included, requireNotNull(added).location.name)
+        findViewById<MaterialButton>(R.id.rest_toggle).apply {
+            visibility = if (canEdit) View.VISIBLE else View.GONE
+            setText(if (added != null) R.string.rest_remove else R.string.rest_add)
+            setOnClickListener {
+                if (savedTrips.state.value?.busy == true) return@setOnClickListener
+                if (added != null) updateOrder(route, route.stops.filterNot { it.id == added.id })
+                else if (suggestion != null) updateOrder(route, suggestion.stops)
+            }
+        }
+    }
+
+    private fun routeEstimateMethod(route: TripRoute): String {
+        val method = getString(R.string.route_estimate_note)
+        return if (route.stops.any { !it.feeKnown }) {
+            method + "\n" + getString(R.string.online_budget_note)
+        } else method
+    }
+
+    private fun effectiveTitle(): String = titleOverride.ifBlank { getString(R.string.v2_name_default) }
+
+    private fun previewTripText(stored: TripRoute) {
+        val route = if (legacyEstimate) resolved(RoutePlanner.inOrder(stored.conditions, stored.stops)) ?: return
+            else stored
+        val text = buildList {
+            add(effectiveTitle())
+            add(getString(R.string.route_start, route.conditions.departure.name))
+            add(route.conditions.departureEpochSeconds?.let { getString(R.string.v2_date, TripClock.format(it)) }
+                ?: getString(R.string.v2_date_missing))
+            route.stops.forEachIndexed { index, spot ->
+                add(getString(R.string.v2_pass, index + 1, spot.location.name, spot.visitMinutes))
+            }
+            add(getString(R.string.v2_share_minutes, route.totalMinutes))
+            add(getString(R.string.v2_share_budget, route.conditions.budgetTwd))
+            add(getString(R.string.v2_total_cost, route.knownCostTwd))
+        }.joinToString("\n")
+        MaterialAlertDialogBuilder(this).setTitle(R.string.v2_share_preview).setMessage(text)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.v2_share) { _, _ ->
+                val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                try {
+                    startActivity(Intent.createChooser(share, getString(R.string.v2_share)))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(this, R.string.v2_share_unavailable, Toast.LENGTH_SHORT).show()
+                }
+            }.show()
+    }
+
+    private fun markDirty() {
+        val reset = savedInDraft
+        savedInDraft = false
+        dirty = true
+        if (reset) savedTrips.resetSave()
+    }
+
+    private fun editText(title: Int, initial: String, numeric: Boolean, error: Int,
+                         valid: (String) -> Boolean, onValue: (String) -> Unit) {
+        val field = TextInputEditText(this).apply {
+            setText(initial)
+            inputType = if (numeric) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
+            setSingleLine()
+            setSelection(text?.length ?: 0)
+        }
+        val dialog = MaterialAlertDialogBuilder(this).setTitle(title).setView(field)
+            .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val value = field.text.toString().trim()
+                if (!valid(value)) field.error = getString(error)
+                else {
+                    onValue(value)
+                    dialog.dismiss()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showStopMenu(anchor: View, route: TripRoute, index: Int, canEdit: Boolean) {
+        val spot = route.stops[index]
+        val menu = PopupMenu(this, anchor)
+        fun addAction(label: Int, enabled: Boolean = true, action: () -> Unit) {
+            menu.menu.add(label).apply {
+                isEnabled = enabled
+                setOnMenuItemClickListener {
+                    if (savedTrips.state.value?.busy != true) action()
+                    true
+                }
+            }
+        }
+        addAction(R.string.travel_open_stop_map) { openGoogleMaps(ExternalMap.navigate(spot.location)) }
+        if (!canEdit) {
+            menu.show()
+            return
+        }
+        fun move(offset: Int) {
+            val stops = route.stops.toMutableList()
+            stops.add(index + offset, stops.removeAt(index))
+            updateOrder(route, stops)
+        }
+        addAction(R.string.v2_up, index > 0) { move(-1) }
+        addAction(R.string.v2_down, index < route.stops.lastIndex) { move(1) }
+        addAction(R.string.v2_stay) {
+            editText(R.string.v2_stay, spot.visitMinutes.toString(), true, R.string.v2_stay_invalid,
+                { it.toIntOrNull()?.let { minutes -> minutes in 0..480 } == true }) { value ->
+                updateOrder(route, route.stops.toMutableList().apply {
+                    this[index] = spot.copy(visitMinutes = value.toInt())
+                })
+            }
+        }
+        if (!spot.isRest && route.stops.none { it.id == "rest:" + spot.id }) {
+            addAction(R.string.v2_rest_here) {
+                val stops = route.stops.toMutableList()
+                // A pause at an already selected stop has no second admission charge.
+                stops.add(index + 1, spot.copy(id = "rest:" + spot.id, visitMinutes = 20,
+                    admissionTwd = 0, feeKnown = true))
+                updateOrder(route, stops)
+            }
+        }
+        addAction(R.string.v2_remove, route.stops.size > 1) {
+            updateOrder(route, route.stops.filterNot { it.id == spot.id })
+        }
+        menu.show()
+    }
+
+    private fun updateOrder(route: TripRoute, stops: List<LocalAttraction>) {
+        val calculated = resolved(RoutePlanner.inOrder(route.conditions, stops)) ?: return
+        markDirty()
+        draftOrder = stops
+        selectedIds.clear()
+        selectedIds.addAll(stops.filterNot { it.isRest }.map { it.id })
+        selectedOnline.keys.retainAll(selectedIds)
+        val root = findViewById<View>(R.id.planning_root)
+        val y = root.scrollY
+        showRoute(calculated)
+        root.post { root.scrollTo(0, y) }
+    }
+
+    private fun resolved(result: RouteResult): TripRoute? = when (result) {
+        is RouteResult.Ready -> result.route
+        is RouteResult.ExceedsLimits -> result.route
+        RouteResult.NoSelection -> null
+    }
+
+    private fun startSavedEdit() {
+        val route = currentRoute ?: return
+        if (!::bundled.isInitialized) {
+            bundled = ViewModelProvider(this)[BundledAttractions::class.java]
+            observeBundled()
+        }
+        editingSaved = true
+        legacyEstimate = false
+        dirty = false
+        savedInDraft = false
+        savedTrips.resetSave()
+        val conditions = route.conditions
+        setDeparture(conditions.departure)
+        departureTime = conditions.departureEpochSeconds
+        explicitDepartureTime = departureTime != null
+        updateDepartureTime()
+        findViewById<RadioGroup>(R.id.time_choices).check(when (conditions.availableTime) {
+            AvailableTime.TWO_HOURS -> R.id.time_two
+            AvailableTime.HALF_DAY -> R.id.time_half
+            AvailableTime.ONE_DAY -> R.id.time_day
+        })
+        findViewById<ChipGroup>(R.id.budget_choices).check(R.id.budget_custom)
+        findViewById<TextInputEditText>(R.id.custom_budget).setText(conditions.budgetTwd.toString())
+        findViewById<TextInputEditText>(R.id.transport_cost).setText(conditions.transportCostTwd?.toString().orEmpty())
+        findViewById<TextInputEditText>(R.id.meal_cost).setText(conditions.mealCostTwd?.toString().orEmpty())
+        preferenceIds.forEach { (id, preference) -> findViewById<Chip>(id).isChecked = preference in conditions.preferences }
+        draftOrder = route.stops
+        selectedIds.clear()
+        selectedIds.addAll(route.stops.filterNot { it.isRest }.map { it.id })
+        selectedOnline.clear()
+        route.stops.filter { it.id.startsWith(OnlineAttractions.PREFIX) }.associateByTo(selectedOnline) { it.id }
+        resolved(RoutePlanner.inOrder(conditions, route.stops))?.let(::showRoute)
+    }
+
+    private fun showSavedList() {
+        usage.show("saved_trips")
+        weatherPanel.cancel()
+        findViewById<RouteMapView>(R.id.route_map).cancelLoading()
+        showingRoute = false
+        showingSpots = false
+        renderPlanningChrome(null, showNavigation = true)
+        findViewById<View>(R.id.conditions_panel).visibility = View.GONE
+        findViewById<View>(R.id.spots_panel).visibility = View.GONE
+        findViewById<View>(R.id.route_panel).visibility = View.GONE
+        findViewById<View>(R.id.saved_trips_panel).visibility = View.VISIBLE
+        findViewById<MaterialButton>(R.id.planning_back).setText(R.string.back_home)
+        findViewById<View>(R.id.planning_root).scrollTo(0, 0)
+    }
+
+    private fun openSavedTrip(record: SavedTripRecord) {
+        detailId = record.id
+        val snapshot = record.snapshot
+        titleOverride = snapshot.title
+        legacyEstimate = !snapshot.outboundOnly
+        val estimate = snapshot.estimate
+        val timings = if (legacyEstimate) emptyList() else snapshot.legTravelMinutes?.let { legs ->
+            snapshot.stops.zip(legs).map { (stop, leg) -> StopTiming(leg, stop.visitMinutes.toLong()) }
+        } ?:
+            resolved(RoutePlanner.inOrder(snapshot.conditions, snapshot.stops))?.timings.orEmpty()
+        showRoute(TripRoute(snapshot.conditions, snapshot.stops, estimate.straightDistanceKm,
+            estimate.travelMinutes, estimate.visitMinutes, estimate.admissionTwd, timings), estimate.methodDescription)
+    }
+
+    private fun renderSavedState(state: SavedTripViewModel.State) {
+        if (accountId != SavedTripViewModel.activeAccountId(this) || state.message == R.string.trip_session_ended) {
+            finish()
+            return
+        }
+        if (!savedMode || editingSaved) {
+            renderRouteSaveState(state)
+            return
+        }
+        val records = state.records
+        val detail = state.detail?.takeIf { it.id == detailId }
+        if (detail != null) {
+            if (!showingRoute) openSavedTrip(detail)
+            renderRouteSaveState(state)
+            return
+        }
+        if (detailId > 0 && records != null && !state.busy && state.detailRequest != detailId) {
+            savedTrips.read(accountId, detailId)
+            return
+        }
+        if (showingRoute) {
+            detailId = 0
+            showSavedList()
+        }
+        if (!state.busy && state.detailRequest == detailId) detailId = 0
+        val status = when {
+            state.busy -> R.string.processing
+            state.message != null -> state.message
+            records?.isEmpty() == true -> R.string.saved_trips_empty
+            else -> null
+        }
+        findViewById<TextView>(R.id.saved_trips_status).text = status?.let { getString(it) }.orEmpty()
+        findViewById<View>(R.id.retry_saved_trips).visibility =
+            if (state.message == R.string.error_storage) View.VISIBLE else View.GONE
+        findViewById<LinearLayout>(R.id.saved_trips_list).showTripCards(records.orEmpty(), !state.busy) { id ->
+            detailId = id
+            savedTrips.read(accountId, id)
+        }
+    }
+
+    private fun renderRouteSaveState(state: SavedTripViewModel.State) {
+        if (state.saved) {
+            savedInDraft = true
+            dirty = false
+        }
+        findViewById<View>(R.id.save_trip).isEnabled = !state.busy && !savedInDraft
+        findViewById<View>(R.id.delete_trip).isEnabled = !state.busy
+        findViewById<View>(R.id.edit_trip).isEnabled = !state.busy
+        findViewById<View>(R.id.rename_trip).isEnabled = !state.busy
+        val status = when {
+            state.busy -> R.string.processing
+            state.message != null -> state.message
+            savedInDraft -> R.string.trip_saved
+            else -> null
+        }
+        findViewById<TextView>(R.id.trip_save_status).apply {
+            text = status?.let { getString(it) }.orEmpty()
+            visibility = if (status == null) View.GONE else View.VISIBLE
+            if (state.saved && isShown && savedTrips.takeSaveAnimation()) playCompletionAnimation()
+        }
+    }
+
+    private fun goBack() {
+        if (savedTrips.state.value?.busy == true) return
+        hideKeyboard()
+        if (savedMode) {
+            if (editingSaved && showingSpots) {
+                showConditions()
+                return
+            }
+            if (showingRoute || editingSaved) exitWithDraft {
+                detailId = 0
+                editingSaved = false
+                dirty = false
+                savedTrips.resetSave()
+                showSavedList()
+                savedTrips.state.value?.let { renderSavedState(it) }
+            } else finish()
+            return
+        }
+        if (showingRoute) {
+            savedInDraft = false
+            savedTrips.resetSave()
+            val conditions = collectConditions(false)
+            if (conditions != null) showSpots(conditions) else showConditions()
+            return
+        }
+        if (!showingSpots) { exitWithDraft { finish() }; return }
+        showConditions()
+    }
+
+    private fun exitWithDraft(exit: () -> Unit) {
+        if (currentRoute != null && !showingSpots && !showingRoute &&
+            collectConditions(false) != currentRoute?.conditions) dirty = true
+        if (!dirty) exit()
+        else MaterialAlertDialogBuilder(this).setMessage(R.string.v2_unsaved)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.v2_discard) { _, _ -> exit() }.show()
+    }
+
+    private fun showConditions() {
+        usage.show("conditions")
+        weatherPanel.cancel()
+        findViewById<RouteMapView>(R.id.route_map).cancelLoading()
+        showingRoute = false
+        showingSpots = false
+        renderPlanningChrome(1)
+        findViewById<View>(R.id.route_panel).visibility = View.GONE
+        findViewById<View>(R.id.spots_panel).visibility = View.GONE
+        findViewById<View>(R.id.saved_trips_panel).visibility = View.GONE
+        findViewById<View>(R.id.conditions_panel).visibility = View.VISIBLE
+        if (departureSearchOpen) renderDepartureSearch()
+        findViewById<MaterialButton>(R.id.planning_back).setText(if (editingSaved) R.string.back_my_trips else R.string.back_home)
+        findViewById<View>(R.id.planning_root).scrollTo(0, 0)
+    }
+
+    private fun hideKeyboard() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(findViewById<View>(R.id.planning_root).windowToken, 0)
+        currentFocus?.clearFocus()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("optional_open", findViewById<View>(R.id.optional_panel)?.isVisible == true)
+        if (!::weatherPanel.isInitialized) {
+            super.onSaveInstanceState(outState)
+            return
+        }
+        outState.putLong("draft_account", accountId)
+        outState.putLong("saved_detail", detailId)
+        outState.putBoolean("draft_saved", savedInDraft)
+        outState.putBoolean("v2_dirty", dirty)
+        outState.putBoolean("v2_editing", editingSaved)
+        outState.putString("v2_trip_title", titleOverride)
+        currentRoute?.let { route ->
+            if ((!savedMode || editingSaved) && draftOrder.isNotEmpty()) {
+                val estimate = SavedRouteEstimate(route.straightDistanceKm, route.travelMinutes,
+                    route.visitMinutes, route.admissionTwd, routeEstimateMethod(route))
+                outState.putString("v2_draft_spots", SavedTripCodec.encode(SavedTripSnapshot(
+                    route.conditions, draftOrder, estimate, outboundOnly = true)))
+            }
+        }
+        outState.putString("online_query", onlineQuery)
+        outState.putString("departure_query_submitted", departureQuery)
+        outState.putBoolean("departure_search_open", departureSearchOpen)
+        onlineDeparture?.let { departure ->
+            outState.putBundle("online_departure", Bundle().apply {
+                putString("name", departure.name)
+                putDouble("lat", departure.latitude)
+                putDouble("lon", departure.longitude)
+            })
+        }
+        outState.putBundle("selected_online", Bundle().apply {
+            selectedOnline.forEach { (id, spot) ->
+                putBundle(id, Bundle().apply {
+                    putString("name", spot.location.name)
+                    putString("address", spot.address)
+                    putDouble("latitude", spot.location.latitude)
+                    putDouble("longitude", spot.location.longitude)
+                })
+            }
+        })
+        outState.putInt("departure", departureIndex)
+        outState.putLong("departure_time", departureTime ?: -1)
+        outState.putBoolean("departure_explicit", explicitDepartureTime)
+        outState.putString("meal_cost", findViewById<TextInputEditText>(R.id.meal_cost).text.toString())
+        outState.putInt("time", findViewById<RadioGroup>(R.id.time_choices).checkedRadioButtonId)
+        outState.putInt("budget", findViewById<ChipGroup>(R.id.budget_choices).checkedChipId)
+        outState.putString("custom", findViewById<TextInputEditText>(R.id.custom_budget).text.toString())
+        outState.putString("transport_cost", findViewById<TextInputEditText>(R.id.transport_cost).text.toString())
+        outState.putIntArray("preferences", preferenceIds.keys.filter { findViewById<Chip>(it).isChecked }.toIntArray())
+        outState.putStringArrayList("selected", ArrayList(selectedIds))
+        outState.putStringArrayList("expanded_spots", ArrayList(expandedSpotIds))
+        outState.putBoolean("spots", showingSpots)
+        outState.putBoolean("route", showingRoute)
+        outState.putString("query", findViewById<TextInputEditText>(R.id.spot_query).text.toString())
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun restoreDraft(state: Bundle) {
+        state.getString("v2_draft_spots")?.let { payload ->
+            runCatching { SavedTripCodec.decode(payload) }.getOrNull()?.let { snapshot ->
+                draftOrder = snapshot.stops
+                currentRoute = resolved(RoutePlanner.inOrder(snapshot.conditions, draftOrder))
+            }
+        }
+        onlineQuery = state.getString("online_query", "")
+        departureQuery = state.getString("departure_query_submitted", "")
+        state.getBundle("online_departure")?.let { stored ->
+            stored.getString("name")?.let { name ->
+                onlineDeparture = Departure(name, stored.getDouble("lat"), stored.getDouble("lon"))
+            }
+        }
+        setDepartureSearchOpen(state.getBoolean("departure_search_open"))
+        state.getBundle("selected_online")?.let { spots ->
+            spots.keySet().forEach { id ->
+                val spot = spots.getBundle(id) ?: return@forEach
+                val name = spot.getString("name") ?: return@forEach
+                selectedOnline[id] = LocalAttraction(id, Departure(name, spot.getDouble("latitude"),
+                    spot.getDouble("longitude")), spot.getString("address", ""), emptySet(),
+                    OnlineAttractions.VISIT_MINUTES, 0, OnlineAttractions.SOURCE, feeKnown = false)
+            }
+        }
+        departureIndex = state.getInt("departure", -1)
+        val departure = onlineDeparture ?: PlanningCatalog.departures.getOrNull(departureIndex)
+        if (departure != null) {
+            findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
+                .setText(departure.name, false)
+        }
+        findViewById<RadioGroup>(R.id.time_choices).check(state.getInt("time", R.id.time_half))
+        findViewById<ChipGroup>(R.id.budget_choices).check(state.getInt("budget", R.id.budget_500))
+        findViewById<TextInputEditText>(R.id.custom_budget).setText(state.getString("custom", ""))
+        findViewById<TextInputEditText>(R.id.transport_cost).setText(state.getString("transport_cost", ""))
+        findViewById<TextInputEditText>(R.id.meal_cost).setText(state.getString("meal_cost", ""))
+        state.getIntArray("preferences")?.filter { it in preferenceIds }?.forEach { findViewById<Chip>(it).isChecked = true }
+        selectedIds.addAll(state.getStringArrayList("selected").orEmpty())
+        expandedSpotIds.addAll(state.getStringArrayList("expanded_spots").orEmpty())
+        findViewById<TextInputEditText>(R.id.spot_query).setText(state.getString("query", ""))
+        val missingBuiltIn = selectedIds.any { id -> id.startsWith("tw:") && draftOrder.none { it.id == id } }
+        if (state.getBoolean("route") && missingBuiltIn && bundled.spots.value == null) {
+            restoreRouteWhenLoaded = true
+            collectConditions(false)?.let { showSpots(it) }
+        } else if (state.getBoolean("route")) arrangeRoute()
+        else if (state.getBoolean("spots")) collectConditions(false)?.let { showSpots(it) }
+    }
+}

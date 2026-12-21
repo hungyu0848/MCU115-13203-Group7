@@ -1,0 +1,30 @@
+<resources>
+    <string name="weather_title">目的地天氣預報</string>
+    <string name="weather_explanation">依各站預計抵達時間顯示相近的整點預報。超出資料範圍時顯示暫無預報。</string>
+    <string name="weather_load">查詢各景點天氣</string>
+    <string name="weather_loading">正在查詢天氣…</string>
+    <string name="weather_complete">查詢完成；資料可能因地區而缺少部分欄位。</string>
+    <string name="weather_partial">部分景點查詢失敗，請稍後重試。</string>
+    <string name="weather_cancelled">查詢已停止，可重新查詢。</string>
+    <string name="weather_row">%1$s\n預報時間 %2$s（%3$s）\n%4$s · %5$s · 前一小時降雨機率 %6$s</string>
+    <string name="weather_row_failed">%1$s：暫時無法取得天氣。</string>
+    <string name="weather_temperature">%1$.1f°C</string>
+    <string name="weather_probability">%1$d%%</string>
+    <string name="weather_wind">%1$.1f km/h</string>
+    <string name="weather_wind_label">風速 %1$s</string>
+    <string name="weather_rain_reminder">降雨機率偏高，出發前請留意路況及雨具。</string>
+    <string name="weather_unavailable">資料不足</string>
+    <string name="weather_unknown">天氣狀況未知</string>
+    <string name="weather_clear">晴朗</string>
+    <string name="weather_cloudy">多雲或陰天</string>
+    <string name="weather_fog">霧</string>
+    <string name="weather_drizzle">毛毛雨</string>
+    <string name="weather_freezing">凍雨或凍毛毛雨</string>
+    <string name="weather_rain">雨</string>
+    <string name="weather_snow">降雪</string>
+    <string name="weather_showers">陣雨</string>
+    <string name="weather_snow_showers">陣雪</string>
+    <string name="weather_thunder">雷雨</string>
+    <string name="weather_hail">雷雨伴隨冰雹</string>
+    <string name="weather_attribution">天氣資料：https://open-meteo.com/\n授權：https://creativecommons.org/licenses/by/4.0/\n天氣代碼已轉譯並合併顯示。</string>
+</resources>
