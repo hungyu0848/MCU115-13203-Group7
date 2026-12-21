@@ -11,7 +11,7 @@
     <string name="v2_fixed_over">交通與餐飲預留金額已超過每人預算。</string>
     <string name="v2_auto">一鍵自動規劃</string>
     <string name="v2_auto_empty">沒有景點符合目前條件。可增加可用時間或預算、調整偏好，或搜尋後手動選擇。</string>
-    <string name="v2_attribution">%1$d 筆 · 交通部觀光署、新北市觀光旅遊網。</string>
+    <string name="v2_attribution">%1$d 筆 · 交通部觀光署。</string>
     <string name="v2_catalog_loading">正在匯入北臺灣離線目錄…</string>
     <string name="v2_catalog_fallback">離線目錄暫時無法使用，目前顯示常用景點。</string>
     <string name="v2_spot_metadata">%1$s\n%2$s · %3$s\n資料更新 %4$s</string>
@@ -49,7 +49,7 @@
     <string name="v2_unsaved">行程有尚未儲存的變更。要放棄變更嗎？</string>
     <string name="v2_replace">要儲存並更新這筆行程嗎？</string>
     <string name="v2_discard">放棄變更</string>
-    <string name="v2_total_cost">已知及自行估計費用共 NT$ %1$d／人，其他未知費用另計。</string>
+    <string name="v2_total_cost">預估每人花費 NT$ %1$d</string>
     <string name="v2_next_station">導航到下一站</string>
     <string name="v2_all_stops">在 Google Maps 開啟完整行程</string>
     <string name="v2_maps_mode">Google Maps 將嘗試使用機車模式。若裝置或地區未支援，請核對交通方式後再開始導航。</string>

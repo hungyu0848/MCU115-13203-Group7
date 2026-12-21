@@ -1,5 +1,10 @@
 # 規劃流程資料來源與限制
 
+## 2026-12-21 北部線上景點與 Nominatim 出發地搜尋
+
+- 線上景點改為交通部觀光署「景點 - 觀光資訊資料庫」全國 ZIP，App 下載後只留北部七縣市（篩選規則同 `docs/import_attractions.py`）。舊的新北市資料來源不再使用。[資料集](https://data.gov.tw/dataset/7777) [授權條款](https://data.gov.tw/license)
+- 出發地搜尋改用 Nominatim，已依下方「線上搜尋串接前提」實作：只在使用者按搜尋時查詢、無自動完成、單機每秒最多 1 次、User-Agent 標明 App、記憶體快取 30 個關鍵字、`countrycodes=tw`、以北部 viewbox 排序優先、不傳個資。OSM 出處在地圖與「關於」頁顯示。課堂展示用量極低；若要對外發行，仍須依政策評估自架或改用其他服務。[Nominatim 使用政策](https://operations.osmfoundation.org/policies/nominatim/)
+
 ## 期末課程合規補強
 
 - 原始企畫書第 4 頁預計使用 Nominatim 地點搜尋，視需求用 Overpass 補充。現行線上搜尋保留新北市政府觀光旅遊局的「新北市觀光旅遊景點(中文)」JSON，取得目錄後在裝置比對關鍵字。線上查找只涵蓋該目錄，離線則涵蓋北台灣七縣市的部分景點。兩種範圍在規劃頁分別標示。[新北市資料開放平臺](https://data.ntpc.gov.tw/datasets/b3a30a19-4b89-4da2-8d99-18200dc5dfde)

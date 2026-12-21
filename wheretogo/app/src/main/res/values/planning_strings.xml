@@ -26,11 +26,11 @@
     <string name="transport_cost_reserved">已預留交通費 NT$ %1$d／人</string>
     <string name="departure_search_show">點選搜尋地點</string>
     <string name="departure_search_hide">收起搜尋</string>
-    <string name="departure_search_hint">景點名稱或地區</string>
-    <string name="departure_search">線上搜尋新北市出發地</string>
-    <string name="departure_search_empty">找不到符合的出發地。可更換關鍵字或選擇常用出發地。</string>
-    <string name="departure_search_failed">暫時無法取得出發地資料。可重試或選擇常用出發地。</string>
-    <string name="departure_search_found">新北市政府觀光旅遊局開放資料，最多顯示 12 筆。請點選出發地。</string>
+    <string name="departure_search_hint">輸入地名、地址或車站</string>
+    <string name="departure_search">搜尋地點</string>
+    <string name="departure_search_empty">找不到這個地點，換個關鍵字試試。</string>
+    <string name="departure_search_failed">目前無法搜尋，請確認網路後再試。</string>
+    <string name="departure_search_found">請點選出發地。</string>
     <string name="preference_label">景點偏好</string>
     <string name="preference_help">選填・可複選</string>
     <string name="pref_nature">自然風景</string>
@@ -50,12 +50,12 @@
     <string name="spots_empty">沒有符合目前條件的景點。試試其他偏好、較長時間或清除關鍵字。</string>
     <string name="selected_count">已選 %1$d 個景點</string>
     <string name="conditions_summary">%1$s 出發 · %2$d 分鐘 · 每人 NT$ %3$d 以內</string>
-    <string name="online_search">新北市線上搜尋</string>
+    <string name="online_search">搜尋北部景點</string>
     <string name="online_keyword_required">請輸入景點名稱或地區。</string>
-    <string name="online_loading">正在連線取得新北市政府景點資料…</string>
-    <string name="online_failed">暫時無法取得線上資料。請再按一次線上搜尋，或從下方選擇本機推薦。</string>
-    <string name="online_empty">找不到符合的線上景點。請更換關鍵字或查看下方推薦。</string>
-    <string name="online_found">來源：新北市政府觀光旅遊局。授權詳見個人中心。</string>
+    <string name="online_loading">正在載入北部景點…</string>
+    <string name="online_failed">目前無法取得線上景點，請稍後再試。</string>
+    <string name="online_empty">找不到符合的景點，換個關鍵字試試。</string>
+    <string name="online_found">來源：交通部觀光署。</string>
     <string name="online_no_address">官方資料未提供地址</string>
     <string name="online_budget_note">部分景點的入場費仍待確認。預算合計涵蓋已知費用，可出發前查詢官方資訊。</string>
     <string name="online_route_stop">%1$d　%2$s\n%3$s\n預設停留 %4$d 分鐘 · 入場費未確認</string>
@@ -81,6 +81,7 @@
     <string name="trip_detail_title">行程詳情</string>
     <string name="mode_recommended">推薦景點</string>
     <string name="mode_online">線上搜尋</string>
-    <string name="online_included">已連線：另含新北市觀光旅遊局線上景點 %1$d 筆。</string>
+    <string name="online_included">另含北部線上景點 %1$d 筆。</string>
     <string name="online_offline_fallback">目前無法連線，先以內建景點推薦。</string>
+    <string name="place_searching">搜尋中…</string>
 </resources>

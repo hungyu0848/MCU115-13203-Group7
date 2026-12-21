@@ -94,8 +94,7 @@
                 <LinearLayout android:id="@+id/optional_panel" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:visibility="gone">
                     <com.google.android.material.button.MaterialButton android:id="@+id/trip_datetime" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" />
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/v2_scooter" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                    <com.google.android.material.textfield.TextInputLayout android:id="@+id/transport_cost_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:hint="@string/transport_cost_label" app:helperText="@string/transport_cost_help">
+                    <com.google.android.material.textfield.TextInputLayout android:id="@+id/transport_cost_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:hint="@string/transport_cost_label">
                         <com.google.android.material.textfield.TextInputEditText android:id="@+id/transport_cost" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:singleLine="true" android:importantForAutofill="no" />
                     </com.google.android.material.textfield.TextInputLayout>
                     <com.google.android.material.textfield.TextInputLayout android:id="@+id/meal_cost_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/v2_meals">
@@ -126,8 +125,7 @@
                     <com.google.android.material.button.MaterialButton android:id="@+id/spot_search" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" android:text="@string/spot_search" />
                 </LinearLayout>
                 <com.google.android.material.button.MaterialButton android:id="@+id/auto_route" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/v2_auto" />
-                <TextView android:id="@+id/catalog_source" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/estimate_note" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                <TextView android:id="@+id/catalog_source" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
             </LinearLayout>
             <include layout="@layout/panel_route" />
             <include layout="@layout/panel_saved_trips" />

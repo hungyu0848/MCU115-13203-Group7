@@ -102,7 +102,7 @@ class WeatherPanelController(private val activity: Activity) {
                 if (generation.get() == token && !activity.isFinishing && !activity.isDestroyed) {
                     loading = false
                     button.isEnabled = true
-                    status.setText(if (failures) R.string.weather_partial else R.string.weather_complete)
+                    if (failures) status.setText(R.string.weather_partial) else status.text = ""
                 }
             }
         }
@@ -116,7 +116,7 @@ class WeatherPanelController(private val activity: Activity) {
         val probability = weather.precipitationProbability?.let { activity.getString(R.string.weather_probability, it) }
             ?: activity.getString(R.string.weather_unavailable)
         val base = activity.getString(R.string.weather_row, name, formatter.format(Date(weather.timeEpochSeconds * 1000)),
-            weather.timeZone, activity.getString(conditionLabel(weather.condition)), temperature, probability)
+            activity.getString(conditionLabel(weather.condition)), temperature, probability)
         val wind = weather.windKmh?.let { activity.getString(R.string.weather_wind, it) }
             ?: activity.getString(R.string.weather_unavailable)
         return base + "\n" + activity.getString(R.string.weather_wind_label, wind) +

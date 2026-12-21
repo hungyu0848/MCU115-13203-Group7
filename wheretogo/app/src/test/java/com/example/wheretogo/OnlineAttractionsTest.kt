@@ -5,20 +5,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnlineAttractionsTest {
-    @Test fun officialRowsUseLatitudeAndLongitudeInTheCorrectOrder() {
-        val data = OnlineAttractions.parse("""[
-            {"Id":"north","Name":"北海岸景點","Add":"石門區","Py":"25.29","Px":121.53},
-            {"Id":"south","Name":"南邊景點","Add":"三芝區","Py":25.25,"Px":"121.47"},
-            {"Id":"north","Name":"重複資料","Py":"25.29","Px":"121.53"},
-            {"Id":"bad","Name":"無效座標","Py":"NaN","Px":"121.53"}
-        ]""".reader())
+    private fun row(id: String, name: String, city: String, code: String, lat: Any, lon: Any,
+                    classes: String = "[7]", status: Int = 1) = """
+        {"AttractionID":"$id","AttractionName":"$name","Description":"-景點簡介-\t海邊步道",
+         "PositionLat":$lat,"PositionLon":$lon,"AttractionClasses":$classes,"ServiceStatus":$status,
+         "PostalAddress":{"City":"$city","CityCode":"$code","Town":"石門區","StreetAddress":"中央路"},
+         "UpdateTime":"2026-12-01T10:00:00+08:00"}"""
 
-        assertEquals(2, data.size)
+    @Test fun keepsOpenNorthernSpotsWithTagsAndCorrectCoordinates() {
+        val json = """{"UpdateTime":"2026-12-02","Attractions":[
+            ${row("Attraction_A_1", "北海岸景點", "新北市", "65000", 25.29, 121.53)},
+            ${row("Attraction_A_2", "南邊景點", "新北市", "65000", "25.25", "121.47", "[1]")},
+            ${row("Attraction_A_3", "高雄景點", "高雄市", "64000", 22.6, 120.3)},
+            ${row("Attraction_A_4", "停業景點", "臺北市", "63000", 25.05, 121.5, status = 2)},
+            ${row("Attraction_A_5", "座標錯誤", "基隆市", "10017", 23.0, 121.7)}
+        ]}"""
+        val data = OnlineAttractions.parse(json.reader())
+
+        assertEquals(listOf("北海岸景點", "南邊景點"), data.map { it.location.name })
         assertEquals(Departure("北海岸景點", 25.29, 121.53), data.first().location)
-        assertEquals(listOf("ntpc:south", "ntpc:north"), OnlineAttractions.search(data,
+        assertTrue(PlacePreference.NATURE in data.first().preferences)
+        assertTrue(PlacePreference.HISTORY in data[1].preferences)
+        assertEquals("新北市石門區中央路", data.first().address)
+        assertEquals(listOf("ntpc:Attraction_A_2", "ntpc:Attraction_A_1"), OnlineAttractions.search(data,
             " 景點 ", Departure("淡水", 25.17, 121.44)).map { it.id })
-        assertEquals("ntpc:north", OnlineAttractions.search(data, "石門區",
-            Departure("淡水", 25.17, 121.44)).single().id)
         assertTrue(OnlineAttractions.search(data, "", data.first().location).isEmpty())
     }
 
@@ -28,5 +38,15 @@ class OnlineAttractionsTest {
         val exact = related.copy(id = "ntpc:exact", location = related.location.copy(name = "三芝遊客中心"))
         assertEquals(listOf(exact, related), OnlineAttractions.departures(listOf(related, exact), "三芝遊客中心"))
         assertEquals(setOf(exact, related), OnlineAttractions.departures(listOf(related, exact), "三芝區").toSet())
+    }
+
+    @Test fun placeSearchReadsNominatimRows() {
+        val places = PlaceSearch.parse("""[
+            {"lat":"25.0478","lon":"121.5170","name":"臺北車站","display_name":"臺北車站, 黎明里, 中正區, 臺北市, 100, 臺灣"},
+            {"lat":"bad","lon":"121.5","name":"壞資料","display_name":"壞資料"}
+        ]""".reader())
+        assertEquals(1, places.size)
+        assertEquals(Departure("臺北車站", 25.0478, 121.5170), places.single().location)
+        assertEquals("臺北市中正區黎明里", places.single().address)
     }
 }

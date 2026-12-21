@@ -1,54 +1,124 @@
 package com.example.wheretogo
 
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonReader
 import java.io.IOException
 import java.io.Reader
 import java.net.HttpURLConnection
 import java.net.URI
+import java.util.zip.ZipInputStream
 
 internal object OnlineAttractions {
-    const val SOURCE = "https://data.ntpc.gov.tw/datasets/b3a30a19-4b89-4da2-8d99-18200dc5dfde"
-    private const val ENDPOINT = "https://data.ntpc.gov.tw/api/datasets/b3a30a19-4b89-4da2-8d99-18200dc5dfde/json?page=0&size=1000"
+    /** 交通部觀光署「景點 - 觀光資訊資料庫」, filtered on the device to the seven northern counties. */
+    const val SOURCE = "https://data.gov.tw/dataset/7777"
+    private const val ENDPOINT = "https://media.taiwan.net.tw/XMLReleaseAll_public/v2.0/Zh_tw/Attraction-json.zip"
+    private const val ENTRY = "AttractionList.json"
+    // Kept for saved-trip compatibility: stops with this prefix come from the online catalogue.
     const val PREFIX = "ntpc:"
     const val VISIT_MINUTES = 60
 
+    private class Area(val code: String, val south: Double, val north: Double, val west: Double, val east: Double)
+    private val NORTH = mapOf(
+        "新北市" to Area("65000", 24.65, 25.32, 121.25, 122.02),
+        "臺北市" to Area("63000", 24.94, 25.22, 121.44, 121.68),
+        "桃園市" to Area("68000", 24.58, 25.14, 120.96, 121.50),
+        "宜蘭縣" to Area("10002", 24.28, 25.15, 121.28, 122.00),
+        "新竹縣" to Area("10004", 24.43, 25.00, 120.90, 121.42),
+        "新竹市" to Area("10018", 24.71, 24.86, 120.87, 121.03),
+        "基隆市" to Area("10017", 25.03, 25.20, 121.60, 121.86),
+    )
+    private val NATURE = setOf(2, 7, 8, 9, 11, 15, 16, 17, 18, 19, 24)
+    private val HISTORY = setOf(1, 3, 4, 5, 21, 22, 25)
+    private val OUTDOOR = setOf(7, 8, 11, 15, 16, 17, 18, 19, 24)
+    private val INDOOR = setOf(25, 27)
+    private val PHOTO = setOf(7, 8, 11, 16, 18, 24)
+    private val FOOD_NAME = Regex("夜市|老街|漁市|美食")
+
     fun download(): List<LocalAttraction> {
         val connection = URI(ENDPOINT).toURL().openConnection() as HttpURLConnection
-        connection.connectTimeout = 7000
-        connection.readTimeout = 10000
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 30_000
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Attraction catalogue unavailable")
             }
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use(::parse)
+            ZipInputStream(connection.inputStream.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.name == ENTRY) return parse(zip.bufferedReader(Charsets.UTF_8))
+                }
+            }
+            throw IOException("Attraction list missing from archive")
         } finally {
             connection.disconnect()
         }
     }
 
+    /** Streams the official AttractionList JSON object and keeps open, public spots in northern Taiwan. */
     fun parse(input: Reader): List<LocalAttraction> {
         val spots = mutableListOf<LocalAttraction>()
-        JsonReader(input).use { json ->
-            json.beginArray()
+        val json = JsonReader(input)
+        json.isLenient = true
+        if (json.peek() == JsonToken.BEGIN_ARRAY) readRows(json, spots) else {
+            json.beginObject()
             while (json.hasNext()) {
-                val row = JsonParser.parseReader(json)
-                if (!row.isJsonObject) continue
-                val fields = row.asJsonObject
-                fun field(name: String) = fields[name]?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
-                val id = field("Id")
-                val name = field("Name")
-                val lat = field("Py").toDoubleOrNull()
-                val lon = field("Px").toDoubleOrNull()
-                if (id.isEmpty() || name.isEmpty() || lat == null || lat !in -90.0..90.0 ||
-                    lon == null || lon !in -180.0..180.0 || (lat == 0.0 && lon == 0.0)) continue
-                spots += LocalAttraction(PREFIX + id, Departure(name, lat, lon), field("Add"),
-                    emptySet(), VISIT_MINUTES, 0, SOURCE, feeKnown = false)
+                if (json.nextName() == "Attractions") readRows(json, spots) else json.skipValue()
             }
-            json.endArray()
+            json.endObject()
         }
         if (spots.isEmpty()) throw IOException("Attraction catalogue has no usable entries")
-        return spots.distinctBy { it.id }
+        return spots.distinctBy { it.id }.distinctBy { it.location.name }
+    }
+
+    private fun readRows(json: JsonReader, spots: MutableList<LocalAttraction>) {
+        json.beginArray()
+        while (json.hasNext()) {
+            val row = JsonParser.parseReader(json)
+            if (row.isJsonObject) toSpot(row.asJsonObject)?.let(spots::add)
+        }
+        json.endArray()
+    }
+
+    private fun toSpot(row: JsonObject): LocalAttraction? {
+        fun JsonObject.text(name: String) = get(name)?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
+        fun JsonObject.number(name: String) = get(name)?.takeIf { it.isJsonPrimitive }?.asString?.toDoubleOrNull()
+        val address = row.get("PostalAddress")?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val city = address.text("City").replace('台', '臺')
+        val area = NORTH[city] ?: return null
+        val id = row.text("AttractionID")
+        val name = row.text("AttractionName")
+        val lat = row.number("PositionLat")
+        val lon = row.number("PositionLon")
+        if (id.isEmpty() || name.isEmpty() || lat == null || lon == null || address.text("CityCode") != area.code ||
+            lat !in area.south..area.north || lon !in area.west..area.east ||
+            row.number("ServiceStatus")?.toInt() != 1 || row.number("IsPublicAccess")?.toInt() == 0) return null
+        val classes = row.get("AttractionClasses")?.takeIf { it.isJsonArray }?.asJsonArray
+            ?.mapNotNull { it.takeIf { v -> v.isJsonPrimitive }?.asString?.toIntOrNull() }?.toSet().orEmpty()
+        val tags = buildSet {
+            if (classes.any { it in NATURE }) add(PlacePreference.NATURE)
+            if (classes.any { it in HISTORY }) add(PlacePreference.HISTORY)
+            if (classes.any { it in OUTDOOR }) add(PlacePreference.OUTDOORS)
+            if (classes.any { it in PHOTO }) add(PlacePreference.PHOTOGRAPHY)
+            if (6 in classes && FOOD_NAME.containsMatchIn(name)) add(PlacePreference.FOOD)
+        }
+        val duration = row.number("VisitDuration")?.toInt()
+        val estimated = duration == null || duration !in 5..480
+        val minutes = if (!estimated) duration!! else if (classes.any { it in OUTDOOR }) 45 else 35
+        val free = row.number("IsAccessibleForFree")?.toInt() == 1
+        val description = row.text("Description").replace(Regex("-[^-]{2,6}-"), " ")
+            .replace(Regex("\\s+"), " ").trim().take(140)
+        val setting = when {
+            classes.isNotEmpty() && classes.all { it in OUTDOOR } -> "OUTDOOR"
+            classes.isNotEmpty() && classes.all { it in INDOOR } -> "INDOOR"
+            else -> "UNKNOWN"
+        }
+        val details = AttractionDetails(city, description, row.text("UpdateTime").take(10), setting,
+            row.text("ServiceTimeInfo"), emptyList(), estimated)
+        return LocalAttraction(PREFIX + id, Departure(name, lat, lon),
+            city + address.text("Town") + address.text("StreetAddress"), tags, minutes, 0, SOURCE,
+            feeKnown = free, details = details)
     }
 
     fun search(catalogue: List<LocalAttraction>, query: String, origin: Departure): List<LocalAttraction> {

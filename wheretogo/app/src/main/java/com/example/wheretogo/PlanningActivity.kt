@@ -58,6 +58,7 @@ class PlanningActivity : AppCompatActivity() {
     private val usage by lazy { PageUsage(this) }
     private lateinit var savedTrips: SavedTripViewModel
     private lateinit var onlineCatalog: OnlineCatalogViewModel
+    private lateinit var placeSearch: PlaceSearchViewModel
     private lateinit var bundled: BundledAttractions
     private val localSpots get() = if (::bundled.isInitialized) bundled.spots.value ?: PlanningCatalog.attractions
         else PlanningCatalog.attractions
@@ -135,6 +136,7 @@ class PlanningActivity : AppCompatActivity() {
         weatherPanel = WeatherPanelController(this)
         savedTrips = ViewModelProvider(this)[SavedTripViewModel::class.java]
         onlineCatalog = ViewModelProvider(this)[OnlineCatalogViewModel::class.java]
+        placeSearch = ViewModelProvider(this)[PlaceSearchViewModel::class.java]
         // Online-first: start the New Taipei catalogue download right away; built-in data stays as the fallback.
         if (!intent.getBooleanExtra(EXTRA_SAVED_TRIPS, false)) onlineCatalog.load()
         if (!savedMode || editingSaved) bundled = ViewModelProvider(this)[BundledAttractions::class.java]
@@ -226,6 +228,7 @@ class PlanningActivity : AppCompatActivity() {
             if (departureQuery.isBlank()) renderDepartureSearch(R.string.online_keyword_required)
             else {
                 onlineCatalog.load()
+                placeSearch.search(departureQuery)
                 renderDepartureSearch()
             }
         }
@@ -299,14 +302,13 @@ class PlanningActivity : AppCompatActivity() {
         }
         val routeMap = findViewById<RouteMapView>(R.id.route_map)
         routeMap.onStateChanged = { state ->
-            findViewById<TextView>(R.id.map_status).setText(when (state) {
-                MapLoadState.IDLE -> R.string.map_idle
-                MapLoadState.LOADING -> R.string.map_loading
-                MapLoadState.READY -> R.string.map_ready
-                MapLoadState.FAILED -> R.string.map_failed
-            })
+            // Only a failed map needs words on screen; a loaded map speaks for itself.
+            findViewById<TextView>(R.id.map_status).apply {
+                setText(R.string.map_failed)
+                isVisible = state == MapLoadState.FAILED
+            }
             findViewById<MaterialButton>(R.id.load_route_map).apply {
-                isEnabled = state != MapLoadState.LOADING && state != MapLoadState.READY
+                isVisible = state == MapLoadState.FAILED || state == MapLoadState.IDLE
                 setText(if (state == MapLoadState.FAILED) R.string.map_retry else R.string.map_load)
             }
         }
@@ -326,6 +328,9 @@ class PlanningActivity : AppCompatActivity() {
             if (savedInstanceState != null) restoreDraft(savedInstanceState)
         }
         savedTrips.state.observe(this) { renderSavedState(it) }
+        placeSearch.state.observe(this) {
+            if ((!savedMode || editingSaved) && !showingRoute && !showingSpots && departureSearchOpen) renderDepartureSearch()
+        }
         onlineCatalog.state.observe(this) {
             if (showingSpots) collectConditions(false)?.let { conditions ->
                 renderOnlineSpots(conditions)
@@ -626,30 +631,35 @@ class PlanningActivity : AppCompatActivity() {
                 handler.postDelayed(searchRefresh, 350)
             }
             setOnEditorActionListener { _, action, event ->
+                // Look the buttons up on the screen, not inside this text field.
+                val screen = this@PlanningActivity
                 val target = if (searchButtonId == R.id.spot_search &&
-                    findViewById<RadioGroup>(R.id.spot_mode).checkedRadioButtonId == R.id.mode_online
+                    screen.findViewById<RadioGroup>(R.id.spot_mode).checkedRadioButtonId == R.id.mode_online
                 ) R.id.online_search else searchButtonId
                 val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
-                (action == EditorInfo.IME_ACTION_SEARCH || enter) && findViewById<View>(target).performClick()
+                (action == EditorInfo.IME_ACTION_SEARCH || enter) && screen.findViewById<View>(target).performClick()
             }
         }
     }
 
     private fun renderDepartureSearch(hint: Int? = null) {
         val state = onlineCatalog.state.value
+        val places = placeSearch.state.value
+        val found = (places as? PlaceSearchViewModel.State.Ready)?.takeIf { it.query == departureQuery }?.places.orEmpty()
         val onlineResults = if (state is OnlineCatalogViewModel.State.Ready) {
             OnlineAttractions.departures(state.spots, departureQuery)
         } else emptyList()
-        val results = (OnlineAttractions.departures(localSpots, departureQuery) + onlineResults)
-            .distinctBy { it.location.name }
+        val catalogue = (OnlineAttractions.departures(localSpots, departureQuery) + onlineResults)
+            .map { PlaceResult(it.location, it.address) }
+        val results = (found + catalogue).distinctBy { it.location.name }.take(15)
+        val searching = places is PlaceSearchViewModel.State.Loading && places.query == departureQuery
+        val failed = places is PlaceSearchViewModel.State.Failed && places.query == departureQuery
         val status = hint ?: when {
-            departureQuery.isBlank() -> null
-            results.isNotEmpty() -> null
-            state == OnlineCatalogViewModel.State.Loading -> R.string.online_loading
-            state == OnlineCatalogViewModel.State.Failed -> R.string.departure_search_failed
-            state !is OnlineCatalogViewModel.State.Ready -> null
-            results.isEmpty() -> R.string.departure_search_empty
-            else -> R.string.departure_search_found
+            departureQuery.isBlank() || results.isNotEmpty() -> null
+            searching -> R.string.place_searching
+            failed -> R.string.departure_search_failed
+            places is PlaceSearchViewModel.State.Ready && places.query == departureQuery -> R.string.departure_search_empty
+            else -> null
         }
         findViewById<TextView>(R.id.departure_search_status).apply {
             visibility = if (status == null) View.GONE else View.VISIBLE
@@ -657,13 +667,16 @@ class PlanningActivity : AppCompatActivity() {
         }
         val list = findViewById<LinearLayout>(R.id.departure_results)
         list.removeAllViews()
-        results.forEach { spot ->
-            list.addView(MaterialButton(this).apply {
-                text = listOf(spot.location.name, spot.address).filter { it.isNotBlank() }.joinToString("\n")
-                setOnClickListener {
-                    setDeparture(spot.location)
-                }
-            })
+        results.forEach { place ->
+            val row = layoutInflater.inflate(R.layout.item_place_result, list, false)
+            row.findViewById<TextView>(R.id.place_name).text = place.location.name
+            row.findViewById<TextView>(R.id.place_address).apply {
+                text = place.address
+                isVisible = place.address.isNotBlank()
+            }
+            row.contentDescription = listOf(place.location.name, place.address).filter { it.isNotBlank() }.joinToString("，")
+            row.setOnClickListener { setDeparture(place.location) }
+            list.addView(row)
         }
     }
 
@@ -696,16 +709,14 @@ class PlanningActivity : AppCompatActivity() {
             if (bundled.spots.value == null) appendLine(getString(R.string.v2_catalog_loading))
             else if (localSpots.size == PlanningCatalog.attractions.size) appendLine(getString(R.string.v2_catalog_fallback))
             append(getString(R.string.v2_attribution, localSpots.size))
-            when (val online = onlineCatalog.state.value) {
-                is OnlineCatalogViewModel.State.Ready -> append("\n").append(getString(R.string.online_included, online.spots.size))
-                OnlineCatalogViewModel.State.Loading -> append("\n").append(getString(R.string.online_loading))
-                OnlineCatalogViewModel.State.Failed -> append("\n").append(getString(R.string.online_offline_fallback))
-                else -> Unit
-            }
         }
         val query = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
         val online = (onlineCatalog.state.value as? OnlineCatalogViewModel.State.Ready)?.spots.orEmpty()
-            .filter { spot -> localSpots.none { it.location.name == spot.location.name } }
+            .filter { spot ->
+                // Both catalogues come from the same national dataset: skip spots already built in.
+                val sourceId = spot.id.removePrefix(OnlineAttractions.PREFIX)
+                localSpots.none { it.location.name == spot.location.name || it.id.removePrefix("tw:") == sourceId }
+            }
         val recommended = PlanningCatalog.recommend(conditions, query, localSpots + online)
         val results = if (query.isBlank()) recommended else (recommended + localSpots.filter {
             PlanningCatalog.matches(it, query) && PlanningCatalog.distanceKm(conditions.departure, it.location) > .05
@@ -730,7 +741,7 @@ class PlanningActivity : AppCompatActivity() {
             state == OnlineCatalogViewModel.State.Failed -> R.string.online_failed
             state !is OnlineCatalogViewModel.State.Ready -> null
             results.isEmpty() -> R.string.online_empty
-            else -> R.string.online_found
+            else -> null
         }
         findViewById<TextView>(R.id.online_status).apply {
             visibility = if (status == null) View.GONE else View.VISIBLE
@@ -898,7 +909,9 @@ class PlanningActivity : AppCompatActivity() {
                 append("\n").append(getString(R.string.transport_cost_reserved, it))
             }
             route.conditions.mealCostTwd?.let { append("\n").append(getString(R.string.v2_meal_amount, it)) }
-            append("\n").append(getString(R.string.v2_total_cost, route.knownCostTwd))
+            if (route.conditions.transportCostTwd != null || route.conditions.mealCostTwd != null) {
+                append("\n").append(getString(R.string.v2_total_cost, route.knownCostTwd))
+            }
             append("\n").append(route.conditions.departureEpochSeconds?.let {
                 getString(R.string.v2_date, TripClock.format(it))
             } ?: getString(R.string.v2_date_missing))

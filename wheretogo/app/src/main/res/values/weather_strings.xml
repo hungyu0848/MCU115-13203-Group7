@@ -6,7 +6,7 @@
     <string name="weather_complete">查詢完成；資料可能因地區而缺少部分欄位。</string>
     <string name="weather_partial">部分景點查詢失敗，請稍後重試。</string>
     <string name="weather_cancelled">查詢已停止，可重新查詢。</string>
-    <string name="weather_row">%1$s\n預報時間 %2$s（%3$s）\n%4$s · %5$s · 前一小時降雨機率 %6$s</string>
+    <string name="weather_row">%1$s\n%2$s\n%3$s · %4$s · 降雨機率 %5$s</string>
     <string name="weather_row_failed">%1$s：暫時無法取得天氣。</string>
     <string name="weather_temperature">%1$.1f°C</string>
     <string name="weather_probability">%1$d%%</string>
