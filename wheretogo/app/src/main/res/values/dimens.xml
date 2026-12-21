@@ -21,8 +21,7 @@
     <dimen name="travel_auth_brand_top">56dp</dimen>
     <dimen name="travel_auth_form_overlap">-24dp</dimen>
     <dimen name="travel_hero_fade_height">120dp</dimen>
-    <dimen name="travel_home_hero_height">300dp</dimen>
-    <dimen name="travel_page_gutter_bleed">-24dp</dimen>
+    <dimen name="travel_home_hero_height">240dp</dimen>
     <dimen name="travel_segment_height">60dp</dimen>
     <dimen name="travel_avatar_size">72dp</dimen>
 </resources>

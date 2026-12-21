@@ -50,9 +50,9 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/travel_home_hero_height"
-                android:layout_marginStart="@dimen/travel_page_gutter_bleed"
                 android:layout_marginTop="@dimen/travel_space_medium"
-                android:layout_marginEnd="@dimen/travel_page_gutter_bleed">
+                android:background="@drawable/travel_hero_frame"
+                android:clipToOutline="true">
 
                 <ImageView
                     android:layout_width="match_parent"
@@ -71,7 +71,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom|start"
-                    android:layout_marginStart="@dimen/travel_page_gutter"
+                    android:layout_marginStart="@dimen/travel_space_medium"
                     android:layout_marginBottom="@dimen/travel_space_small"
                     android:text="@string/app_tagline"
                     android:textAppearance="@style/TextAppearance.WhereToGo.Title" />
