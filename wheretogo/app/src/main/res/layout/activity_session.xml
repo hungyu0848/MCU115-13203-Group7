@@ -47,22 +47,45 @@
                     app:icon="@drawable/ic_logout" />
             </LinearLayout>
 
-            <ImageView
+            <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/travel_home_art_height"
+                android:layout_height="@dimen/travel_home_hero_height"
+                android:layout_marginStart="@dimen/travel_page_gutter_bleed"
                 android:layout_marginTop="@dimen/travel_space_medium"
-                android:background="@drawable/travel_home_art"
-                android:importantForAccessibility="no"
-                android:padding="@dimen/travel_space_large"
-                android:scaleType="fitCenter"
-                app:srcCompat="@drawable/ic_travel_route" />
+                android:layout_marginEnd="@dimen/travel_page_gutter_bleed">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/travel_hero" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/travel_hero_fade_height"
+                    android:layout_gravity="bottom"
+                    android:background="@drawable/travel_hero_fade" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|start"
+                    android:layout_marginStart="@dimen/travel_page_gutter"
+                    android:layout_marginBottom="@dimen/travel_space_small"
+                    android:text="@string/app_tagline"
+                    android:textAppearance="@style/TextAppearance.WhereToGo.Title" />
+            </FrameLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/start_planning"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/travel_space_medium"
-                android:text="@string/start_planning" />
+                android:layout_marginTop="@dimen/travel_space_large"
+                android:minHeight="@dimen/travel_primary_target"
+                android:text="@string/start_planning"
+                app:icon="@drawable/ic_arrow_forward"
+                app:iconGravity="end" />
 
             <TextView
                 android:id="@+id/recent_heading"

@@ -1,5 +1,5 @@
 <resources>
-    <string name="start_planning">開始規劃</string>
+    <string name="start_planning">開始規劃行程</string>
     <string name="planning_title">規劃行程</string>
     <string name="planning_step">第 1 步，共 3 步</string>
     <string name="departure_label">出發地</string>
