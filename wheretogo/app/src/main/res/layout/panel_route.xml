@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/route_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-    <TextView android:id="@+id/route_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/route_title" android:textAppearance="@style/TextAppearance.WhereToGo.Title" android:accessibilityHeading="true" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/travel_space_medium" android:text="@string/travel_route_map_heading"
-        android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
+    <LinearLayout android:id="@+id/route_map_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
     <FrameLayout android:layout_width="match_parent" android:layout_height="@dimen/travel_map_height"
-        android:layout_marginTop="@dimen/travel_space_small" android:background="@drawable/travel_card"
+        android:background="@drawable/travel_card"
         android:padding="@dimen/travel_border_width" android:clipToOutline="true">
         <com.example.wheretogo.RouteMapView android:id="@+id/route_map" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="yes" />
         <com.google.android.material.button.MaterialButton android:id="@+id/map_copyright"
@@ -18,11 +15,20 @@
             android:layout_marginBottom="@dimen/travel_space_xsmall" android:layout_marginEnd="@dimen/travel_space_xsmall"
             android:backgroundTint="@color/travel_surface" android:textColor="@color/travel_text"
             android:text="@string/osm_copyright" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start"
+            android:layout_margin="@dimen/travel_space_small" android:background="@drawable/travel_map_chip"
+            android:paddingStart="@dimen/travel_space_small" android:paddingEnd="@dimen/travel_space_small"
+            android:paddingTop="@dimen/travel_space_xsmall" android:paddingBottom="@dimen/travel_space_xsmall"
+            android:text="@string/map_chip" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
     </FrameLayout>
     <TextView android:id="@+id/map_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/map_idle" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" />
     <com.google.android.material.button.MaterialButton android:id="@+id/load_route_map"
         style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:text="@string/map_load" />
+    </LinearLayout>
+    <TextView android:id="@+id/route_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/route_title" android:layout_marginTop="@dimen/travel_space_large" android:textAppearance="@style/TextAppearance.WhereToGo.Title" android:accessibilityHeading="true" />
+    <TextView android:id="@+id/route_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_xsmall" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+    <LinearLayout android:id="@+id/route_detail_top" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/travel_space_medium" android:orientation="vertical"
         android:background="@drawable/travel_container" android:padding="@dimen/travel_space_medium">
@@ -33,35 +39,7 @@
         <TextView android:id="@+id/route_return" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/travel_space_small" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
     </LinearLayout>
-    <TextView android:id="@+id/route_limit_warning" android:visibility="gone" android:background="@drawable/travel_warning"
-        android:layout_marginTop="@dimen/travel_space_small" android:padding="@dimen/travel_space_medium"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body"
-        android:accessibilityLiveRegion="polite" />
-    <TextView android:id="@+id/trip_save_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:accessibilityLiveRegion="polite" android:visibility="gone" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/route_navigation"
-        style="@style/Widget.WhereToGo.Button.Outlined"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/travel_space_small" android:text="@string/travel_navigation_options" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/travel_space_large" android:text="@string/travel_route_order"
-        android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
-    <LinearLayout android:id="@+id/route_stop_list" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small"
-        android:orientation="vertical" />
-    <LinearLayout android:id="@+id/route_edit_controls" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:orientation="vertical">
-        <com.google.android.material.button.MaterialButton android:id="@+id/route_add_stops"
-            style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/v2_add_stop" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/route_edit_conditions"
-            style="@style/Widget.WhereToGo.Button.Text" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/v2_edit_conditions" />
-    </LinearLayout>
-    <LinearLayout android:id="@+id/rest_controls" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:orientation="vertical" android:visibility="gone">
-        <TextView android:id="@+id/rest_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/rest_toggle" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" />
-    </LinearLayout>
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_large" android:text="@string/weather_title" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_large" android:text="@string/weather_title_short" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/weather_explanation" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
     <com.google.android.material.button.MaterialButton android:id="@+id/weather_load"
         style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent"
@@ -69,6 +47,40 @@
     <TextView android:id="@+id/weather_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" />
     <LinearLayout android:id="@+id/weather_results" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/weather_attribution" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:autoLink="web" android:linksClickable="true" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/travel_space_large" android:text="@string/route_title"
+        android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
+    </LinearLayout>
+    <TextView android:id="@+id/route_limit_warning" android:visibility="gone" android:background="@drawable/travel_warning"
+        android:layout_marginTop="@dimen/travel_space_small" android:padding="@dimen/travel_space_medium"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body"
+        android:accessibilityLiveRegion="polite" />
+    <TextView android:id="@+id/trip_save_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+    <LinearLayout android:id="@+id/route_stop_list" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small"
+        android:orientation="vertical" />
+    <LinearLayout android:id="@+id/rest_controls" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:orientation="horizontal" android:visibility="gone">
+        <ImageView android:layout_width="40dp" android:layout_height="40dp" android:scaleType="center" android:src="@drawable/ic_rest" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="@dimen/travel_space_medium" android:orientation="vertical">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/rest_heading" android:textStyle="bold" android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
+        <TextView android:id="@+id/rest_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/rest_toggle" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:paddingStart="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/route_edit_controls" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:orientation="vertical">
+        <com.google.android.material.button.MaterialButton android:id="@+id/route_add_stops"
+            style="@style/Widget.WhereToGo.Button.Text" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/v2_add_stop" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/route_edit_conditions"
+            style="@style/Widget.WhereToGo.Button.Text" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/v2_edit_conditions" />
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton android:id="@+id/route_navigation"
+        style="@style/Widget.WhereToGo.Button.Text"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/travel_space_small" android:text="@string/travel_navigation_options" />
+    <LinearLayout android:id="@+id/route_detail_bottom" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
     <TextView android:id="@+id/route_estimate_method" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:text="@string/route_estimate_note" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/travel_space_medium" android:orientation="horizontal">
@@ -76,4 +88,5 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/share_trip" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minWidth="0dp" android:text="@string/v2_share" />
     </LinearLayout>
     <com.google.android.material.button.MaterialButton android:id="@+id/delete_trip" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target" android:text="@string/delete_trip" android:visibility="gone" />
+    </LinearLayout>
 </LinearLayout>

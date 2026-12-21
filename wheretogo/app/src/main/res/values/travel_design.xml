@@ -55,4 +55,20 @@
         <item name="android:textColor">@color/travel_segment_text</item>
         <item name="checkedIconTint">@color/travel_primary</item>
     </style>
+    <style name="Widget.WhereToGo.Button.Text.Small">
+        <item name="android:textColor">@color/travel_secondary_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.WhereToGo.Supporting</item>
+        <item name="android:paddingStart">@dimen/travel_space_small</item>
+        <item name="android:paddingEnd">0dp</item>
+    </style>
+    <style name="Widget.WhereToGo.Filter.Box">
+        <item name="chipMinHeight">52dp</item>
+        <item name="chipCornerRadius">10dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAlignment">center</item>
+        <item name="chipStartPadding">@dimen/travel_space_medium</item>
+        <item name="chipEndPadding">@dimen/travel_space_medium</item>
+        <item name="ensureMinTouchTargetSize">false</item>
+    </style>
 </resources>

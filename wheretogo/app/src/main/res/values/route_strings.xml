@@ -1,8 +1,8 @@
 <resources>
-    <string name="arrange_route">安排順序</string>
+    <string name="arrange_route">下一步：安排順序</string>
     <string name="route_title">行程安排</string>
-    <string name="route_step">步驟 3 / 3・安排順序</string>
-    <string name="back_spots">‹ 返回選擇景點</string>
+    <string name="route_step">步驟 3 / 3</string>
+    <string name="back_spots">返回選擇景點</string>
     <string name="route_no_selection">請至少選擇一個景點。</string>
     <string name="route_selection_changed">景點資料已更新，請重新確認選擇。</string>
     <string name="route_time_error">整趟行程估算約 %1$d 分鐘，超過可用的 %2$d 分鐘。請減少景點或調整可用時間。</string>
@@ -32,4 +32,11 @@
     <string name="map_load">載入地圖</string>
     <string name="map_retry">重試地圖</string>
     <string name="osm_copyright">© OpenStreetMap contributors · 授權資訊</string>
+    <string name="map_chip">景點位置・非導航路線</string>
+    <string name="route_subtitle">%1$d 個景點・建議參觀順序</string>
+    <string name="route_detail_subtitle">%1$d 個景點・約 %2$d 分鐘</string>
+    <string name="route_details">查看行程詳情</string>
+    <string name="route_start_badge">起</string>
+    <string name="rest_heading">沿途休息建議</string>
+    <string name="weather_title_short">目的地天氣</string>
 </resources>

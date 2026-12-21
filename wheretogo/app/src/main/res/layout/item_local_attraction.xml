@@ -2,12 +2,12 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="@dimen/travel_space_small"
+    android:layout_marginTop="@dimen/travel_space_medium"
     android:background="@drawable/travel_spot_card"
     android:orientation="vertical"
     android:paddingStart="@dimen/travel_space_medium"
-    android:paddingEnd="@dimen/travel_space_small"
-    android:paddingTop="@dimen/travel_space_xsmall"
+    android:paddingEnd="@dimen/travel_space_medium"
+    android:paddingTop="@dimen/travel_space_small"
     android:paddingBottom="@dimen/travel_space_xsmall">
 
     <com.google.android.material.checkbox.MaterialCheckBox
@@ -15,6 +15,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="@dimen/travel_touch_target"
+        android:button="@null"
+        android:drawableEnd="@drawable/travel_checkbox"
+        android:drawablePadding="@dimen/travel_space_small"
+        android:paddingStart="0dp"
+        android:textStyle="bold"
         android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
 
     <LinearLayout

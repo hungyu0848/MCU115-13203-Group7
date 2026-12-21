@@ -3,14 +3,33 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/planning_insets" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical">
-    <com.google.android.material.button.MaterialButton android:id="@+id/planning_back" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/back_home" />
-    <TextView android:id="@+id/route_step" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/travel_page_gutter" android:layout_marginEnd="@dimen/travel_page_gutter" android:text="@string/planning_step"
-        android:textAppearance="@style/TextAppearance.WhereToGo.Accent" />
-    <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/planning_progress"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:max="3" android:progress="1"
-        android:layout_marginStart="@dimen/travel_page_gutter" android:layout_marginEnd="@dimen/travel_page_gutter" android:layout_marginTop="@dimen/travel_space_small" android:layout_marginBottom="@dimen/travel_space_small"
-        android:importantForAccessibility="no" app:trackColor="@color/travel_outline" app:trackThickness="4dp" app:trackCornerRadius="2dp" />
+    <LinearLayout android:id="@+id/planning_header" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="@dimen/travel_space_small" android:paddingEnd="@dimen/travel_page_gutter" android:paddingTop="@dimen/travel_space_small">
+        <com.google.android.material.button.MaterialButton android:id="@+id/planning_back" style="@style/Widget.WhereToGo.Button.Icon"
+            android:layout_width="@dimen/travel_touch_target" android:layout_height="@dimen/travel_touch_target"
+            android:contentDescription="@string/back_home" app:icon="@drawable/ic_chevron_start" app:iconTint="@color/travel_text" />
+        <TextView android:id="@+id/page_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="@dimen/travel_space_xsmall" android:accessibilityHeading="true"
+            android:text="@string/planning_title" android:textAppearance="@style/TextAppearance.WhereToGo.Title" />
+    </LinearLayout>
+    <TextView android:id="@+id/planning_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/travel_page_gutter" android:layout_marginEnd="@dimen/travel_page_gutter" android:layout_marginTop="@dimen/travel_space_small"
+        android:text="@string/planning_subtitle" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+    <LinearLayout android:id="@+id/step_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:layout_marginStart="@dimen/travel_page_gutter" android:layout_marginEnd="@dimen/travel_page_gutter" android:layout_marginTop="@dimen/travel_space_medium">
+        <TextView android:id="@+id/route_step" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="@string/planning_step" android:textAppearance="@style/TextAppearance.WhereToGo.Accent" />
+        <TextView android:id="@+id/route_step_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/step_name_conditions" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/planning_progress" android:layout_width="match_parent" android:layout_height="4dp" android:orientation="horizontal"
+        android:layout_marginStart="@dimen/travel_page_gutter" android:layout_marginEnd="@dimen/travel_page_gutter"
+        android:layout_marginTop="@dimen/travel_space_small" android:layout_marginBottom="@dimen/travel_space_small" android:importantForAccessibility="no">
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/travel_step_bar_done" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="@dimen/travel_space_medium" android:layout_marginEnd="@dimen/travel_space_medium" android:background="@drawable/travel_step_bar" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/travel_step_bar" />
+    </LinearLayout>
     <androidx.core.widget.NestedScrollView android:id="@+id/planning_root" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -18,13 +37,15 @@
             android:paddingStart="@dimen/travel_page_gutter" android:paddingEnd="@dimen/travel_page_gutter"
             android:paddingTop="@dimen/travel_space_medium" android:paddingBottom="@dimen/travel_space_large">
             <LinearLayout android:id="@+id/conditions_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/planning_title" android:textAppearance="@style/TextAppearance.WhereToGo.Title" android:accessibilityHeading="true" />
-                <com.google.android.material.textfield.TextInputLayout android:id="@+id/departure_layout" style="@style/Widget.WhereToGo.Field.Dropdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:hint="@string/departure_label" app:helperText="@string/departure_help">
-                    <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/departure_choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" android:importantForAutofill="no" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:labelFor="@id/departure_choice" android:text="@string/departure_label" android:textAppearance="@style/TextAppearance.WhereToGo.Item" android:accessibilityHeading="true" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/departure_search_toggle" style="@style/Widget.WhereToGo.Button.Text.Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/departure_search_show" />
+                </LinearLayout>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/departure_layout" style="@style/Widget.WhereToGo.Field.Dropdown" android:layout_width="match_parent" android:layout_height="wrap_content" app:hintEnabled="false" app:startIconDrawable="@drawable/ic_place" app:startIconTint="@color/travel_text" app:endIconDrawable="@drawable/ic_chevron_end" app:endIconTint="@color/travel_secondary_text">
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/departure_choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/departure_hint" android:inputType="none" android:importantForAutofill="no" />
                 </com.google.android.material.textfield.TextInputLayout>
-                <com.google.android.material.button.MaterialButton android:id="@+id/departure_search_toggle" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/departure_search_show" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/current_location" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/v2_location" />
                 <LinearLayout android:id="@+id/departure_search_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/current_location" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/v2_location" />
                     <com.google.android.material.textfield.TextInputLayout style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/departure_search_hint">
                         <com.google.android.material.textfield.TextInputEditText android:id="@+id/departure_query" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:imeOptions="actionSearch" android:singleLine="true" android:importantForAutofill="no" />
                     </com.google.android.material.textfield.TextInputLayout>
@@ -32,74 +53,81 @@
                     <TextView android:id="@+id/departure_search_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" />
                     <LinearLayout android:id="@+id/departure_results" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
                 </LinearLayout>
-                <com.google.android.material.button.MaterialButton android:id="@+id/trip_datetime" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/v2_scooter" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:padding="@dimen/travel_space_medium"
-                    android:layout_marginTop="@dimen/travel_space_medium" android:background="@drawable/travel_card">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/time_label" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/time_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                    <RadioGroup android:id="@+id/time_choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:orientation="horizontal" android:checkedButton="@id/time_half">
-                        <RadioButton android:id="@+id/time_two" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:text="@string/time_two_box" />
-                        <RadioButton android:id="@+id/time_half" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:layout_marginStart="@dimen/travel_space_small" android:layout_marginEnd="@dimen/travel_space_small" android:text="@string/time_half_box" />
-                        <RadioButton android:id="@+id/time_day" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:text="@string/time_day_box" />
-                    </RadioGroup>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/travel_space_large">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/time_label" android:textAppearance="@style/TextAppearance.WhereToGo.Item" android:accessibilityHeading="true" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/time_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
                 </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:padding="@dimen/travel_space_medium"
-                    android:layout_marginTop="@dimen/travel_space_medium" android:background="@drawable/travel_card">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/budget_label" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
-                    <com.google.android.material.chip.ChipGroup android:id="@+id/budget_choices" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true" app:checkedChip="@id/budget_500">
-                        <com.google.android.material.chip.Chip android:id="@+id/budget_300" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_300" />
-                        <com.google.android.material.chip.Chip android:id="@+id/budget_500" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_500" />
-                        <com.google.android.material.chip.Chip android:id="@+id/budget_1000" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_1000" />
-                        <com.google.android.material.chip.Chip android:id="@+id/budget_custom" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_custom" />
-                    </com.google.android.material.chip.ChipGroup>
-                    <com.google.android.material.textfield.TextInputLayout android:id="@+id/custom_budget_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:hint="@string/budget_input">
-                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/custom_budget" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:singleLine="true" android:importantForAutofill="no" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                <RadioGroup android:id="@+id/time_choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:orientation="horizontal" android:checkedButton="@id/time_half"
+                    android:background="@drawable/travel_segment_group" android:clipToOutline="true" android:divider="@drawable/travel_segment_divider" android:showDividers="middle" android:padding="@dimen/travel_border_width">
+                    <RadioButton android:id="@+id/time_two" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="14sp" android:text="@string/time_two_box" />
+                    <RadioButton android:id="@+id/time_half" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="14sp" android:text="@string/time_half_box" />
+                    <RadioButton android:id="@+id/time_day" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_segment_height" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textAlignment="center" android:textColor="@color/travel_segment_text" android:textSize="14sp" android:text="@string/time_day_box" />
+                </RadioGroup>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/travel_space_large">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/budget_label" android:textAppearance="@style/TextAppearance.WhereToGo.Item" android:accessibilityHeading="true" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
                 </LinearLayout>
+                <com.google.android.material.chip.ChipGroup android:id="@+id/budget_choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_xsmall" app:chipSpacingHorizontal="@dimen/travel_space_medium" app:chipSpacingVertical="@dimen/travel_space_small" app:singleSelection="true" app:selectionRequired="true" app:checkedChip="@id/budget_500">
+                    <com.google.android.material.chip.Chip android:id="@+id/budget_300" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_300" />
+                    <com.google.android.material.chip.Chip android:id="@+id/budget_500" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_500" />
+                    <com.google.android.material.chip.Chip android:id="@+id/budget_1000" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_1000" />
+                    <com.google.android.material.chip.Chip android:id="@+id/budget_custom" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/budget_custom_box" />
+                </com.google.android.material.chip.ChipGroup>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/custom_budget_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:hint="@string/budget_input">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/custom_budget" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:singleLine="true" android:importantForAutofill="no" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="@dimen/travel_space_large">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/preference_label" android:textAppearance="@style/TextAppearance.WhereToGo.Item" android:accessibilityHeading="true" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/preference_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                </LinearLayout>
+                <com.google.android.material.chip.ChipGroup android:id="@+id/preference_choices" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_xsmall" app:chipSpacingHorizontal="@dimen/travel_space_medium" app:chipSpacingVertical="@dimen/travel_space_small">
+                    <com.google.android.material.chip.Chip android:id="@+id/pref_nature" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_nature" />
+                    <com.google.android.material.chip.Chip android:id="@+id/pref_history" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_history" />
+                    <com.google.android.material.chip.Chip android:id="@+id/pref_food" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_food" />
+                    <com.google.android.material.chip.Chip android:id="@+id/pref_photo" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_photo" />
+                    <com.google.android.material.chip.Chip android:id="@+id/pref_outdoors" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_outdoors" />
+                </com.google.android.material.chip.ChipGroup>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/preference_empty_note" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
                 <com.google.android.material.button.MaterialButton android:id="@+id/optional_toggle"
-                    style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/travel_space_medium" android:text="@string/travel_optional_open" />
+                    style="@style/Widget.WhereToGo.Button.Text.Small" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/travel_space_medium" android:minHeight="@dimen/travel_touch_target" android:text="@string/travel_optional_open" />
                 <LinearLayout android:id="@+id/optional_panel" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:visibility="gone" android:padding="@dimen/travel_space_medium" android:background="@drawable/travel_card">
-                    <com.google.android.material.textfield.TextInputLayout android:id="@+id/transport_cost_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:hint="@string/transport_cost_label" app:helperText="@string/transport_cost_help">
+                    android:orientation="vertical" android:visibility="gone">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/trip_datetime" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/v2_scooter" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                    <com.google.android.material.textfield.TextInputLayout android:id="@+id/transport_cost_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:hint="@string/transport_cost_label" app:helperText="@string/transport_cost_help">
                         <com.google.android.material.textfield.TextInputEditText android:id="@+id/transport_cost" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:singleLine="true" android:importantForAutofill="no" />
                     </com.google.android.material.textfield.TextInputLayout>
                     <com.google.android.material.textfield.TextInputLayout android:id="@+id/meal_cost_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/v2_meals">
                         <com.google.android.material.textfield.TextInputEditText android:id="@+id/meal_cost" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:singleLine="true" android:importantForAutofill="no" />
                     </com.google.android.material.textfield.TextInputLayout>
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_large" android:text="@string/preference_label" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/preference_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                    <com.google.android.material.chip.ChipGroup android:id="@+id/preference_choices" android:layout_width="match_parent" android:layout_height="wrap_content">
-                        <com.google.android.material.chip.Chip android:id="@+id/pref_nature" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_nature" />
-                        <com.google.android.material.chip.Chip android:id="@+id/pref_history" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_history" />
-                        <com.google.android.material.chip.Chip android:id="@+id/pref_food" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_food" />
-                        <com.google.android.material.chip.Chip android:id="@+id/pref_photo" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_photo" />
-                        <com.google.android.material.chip.Chip android:id="@+id/pref_outdoors" style="@style/Widget.WhereToGo.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_outdoors" />
-                    </com.google.android.material.chip.ChipGroup>
                 </LinearLayout>
             </LinearLayout>
             <LinearLayout android:id="@+id/spots_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/spots_title" android:textAppearance="@style/TextAppearance.WhereToGo.Title" android:accessibilityHeading="true" />
-                <TextView android:id="@+id/conditions_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                <TextView android:id="@+id/route_error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:visibility="gone" android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:accessibilityLiveRegion="polite" />
-                <com.google.android.material.textfield.TextInputLayout style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:hint="@string/spot_query" app:endIconMode="clear_text">
-                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/spot_query" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:inputType="text" android:imeOptions="actionSearch" android:importantForAutofill="no" />
+                <com.google.android.material.textfield.TextInputLayout style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" app:hintEnabled="false" app:startIconDrawable="@drawable/ic_search" app:startIconTint="@color/travel_secondary_text" app:endIconMode="clear_text">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/spot_query" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/spot_query" android:singleLine="true" android:inputType="text" android:imeOptions="actionSearch" android:importantForAutofill="no" />
                 </com.google.android.material.textfield.TextInputLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <com.google.android.material.button.MaterialButton android:id="@+id/spot_search" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="0dp" android:layout_weight="1" android:minWidth="0dp" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/spot_search" />
-                    <com.google.android.material.button.MaterialButton android:id="@+id/online_search" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="0dp" android:layout_weight="1" android:minWidth="0dp" android:layout_marginStart="@dimen/travel_space_small" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/online_search" />
+                <RadioGroup android:id="@+id/spot_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:orientation="horizontal" android:checkedButton="@id/mode_recommended"
+                    android:background="@drawable/travel_segment_group" android:clipToOutline="true" android:divider="@drawable/travel_segment_divider" android:showDividers="middle" android:padding="@dimen/travel_border_width">
+                    <RadioButton android:id="@+id/mode_recommended" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_touch_target" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:text="@string/mode_recommended" />
+                    <RadioButton android:id="@+id/mode_online" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="@dimen/travel_touch_target" android:background="@drawable/travel_segment" android:button="@null" android:gravity="center" android:textColor="@color/travel_segment_text" android:textSize="15sp" android:text="@string/mode_online" />
+                </RadioGroup>
+                <TextView android:id="@+id/route_error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:visibility="gone" android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:accessibilityLiveRegion="polite" />
+                <LinearLayout android:id="@+id/online_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/online_search" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:minHeight="@dimen/travel_touch_target" android:text="@string/online_search" />
+                    <TextView android:id="@+id/online_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+                    <LinearLayout android:id="@+id/online_spot_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
                 </LinearLayout>
-                <com.google.android.material.button.MaterialButton android:id="@+id/auto_route" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/v2_auto" />
-                <TextView android:id="@+id/online_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" android:visibility="gone" />
-                <LinearLayout android:id="@+id/online_spot_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:text="@string/local_catalog_label" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
+                <LinearLayout android:id="@+id/local_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_large" android:text="@string/local_catalog_label" android:textAppearance="@style/TextAppearance.WhereToGo.Section" android:accessibilityHeading="true" />
+                    <TextView android:id="@+id/conditions_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_xsmall" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                    <TextView android:id="@+id/spots_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:visibility="gone" android:text="@string/spots_empty" android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:accessibilityLiveRegion="polite" />
+                    <LinearLayout android:id="@+id/spot_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:orientation="vertical" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/spot_search" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" android:text="@string/spot_search" />
+                </LinearLayout>
+                <com.google.android.material.button.MaterialButton android:id="@+id/auto_route" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/v2_auto" />
                 <TextView android:id="@+id/catalog_source" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-                <TextView android:id="@+id/spots_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:visibility="gone" android:text="@string/spots_empty" android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:accessibilityLiveRegion="polite" />
-                <LinearLayout android:id="@+id/spot_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:text="@string/estimate_note" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/estimate_note" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
             </LinearLayout>
             <include layout="@layout/panel_route" />
             <include layout="@layout/panel_saved_trips" />
@@ -109,12 +137,15 @@
         android:orientation="vertical" android:paddingStart="@dimen/travel_page_gutter" android:paddingEnd="@dimen/travel_page_gutter"
         android:paddingTop="@dimen/travel_space_small" android:paddingBottom="@dimen/travel_space_small"
         android:background="@drawable/travel_bottom_bar">
-        <com.google.android.material.button.MaterialButton android:id="@+id/conditions_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target" android:text="@string/choose_spots" />
-        <TextView android:id="@+id/selected_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Accent" android:accessibilityLiveRegion="polite" android:visibility="gone" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/arrange_route" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target" android:text="@string/arrange_route" android:enabled="false" android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/conditions_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target" android:text="@string/choose_spots" app:icon="@drawable/ic_arrow_forward" app:iconGravity="end" />
+        <TextView android:id="@+id/selected_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingBottom="@dimen/travel_space_small" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/arrange_route" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target" android:text="@string/arrange_route" android:enabled="false" android:visibility="gone" app:icon="@drawable/ic_arrow_forward" app:iconGravity="end" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/route_details"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target"
+            android:text="@string/route_details" android:visibility="gone" app:icon="@drawable/ic_arrow_forward" app:iconGravity="end" />
         <com.google.android.material.button.MaterialButton android:id="@+id/save_trip"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/save_trip" android:visibility="gone" />
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target"
+            android:text="@string/save_trip" android:visibility="gone" app:icon="@drawable/ic_bookmark" app:iconGravity="textStart" />
         <com.google.android.material.button.MaterialButton android:id="@+id/edit_trip"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/v2_edit" android:visibility="gone" />

@@ -1,5 +1,14 @@
 package com.example.wheretogo
 
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.doOnLayout
+import androidx.appcompat.widget.TooltipCompat
+import android.view.ViewGroup
+import android.text.style.StyleSpan
+import android.text.style.RelativeSizeSpan
+import android.text.Spanned
+import android.text.SpannableString
+import android.graphics.Typeface
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.Manifest
@@ -37,7 +46,6 @@ import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -94,6 +102,7 @@ class PlanningActivity : AppCompatActivity() {
     private var showingSpots = false
     private var showingRoute = false
     private var showStepHeader = true
+    private var routeDetail = false
     private var showFixedActions = true
     private var showTravelNavigation = false
     private var compactKeyboardOpen = false
@@ -183,6 +192,9 @@ class PlanningActivity : AppCompatActivity() {
             }
         }
         setOptionalOpen(savedInstanceState?.getBoolean("optional_open") == true)
+        findViewById<ChipGroup>(R.id.budget_choices).useTwoColumns()
+        findViewById<ChipGroup>(R.id.preference_choices).useTwoColumns()
+        styleTimeChoices()
         findViewById<View>(R.id.optional_toggle).setOnClickListener {
             setOptionalOpen(!findViewById<View>(R.id.optional_panel).isVisible)
         }
@@ -235,12 +247,21 @@ class PlanningActivity : AppCompatActivity() {
             }
         }
         findViewById<MaterialButton>(R.id.planning_back).setOnClickListener { goBack() }
+        findViewById<View>(R.id.route_details).setOnClickListener {
+            currentRoute?.let { routeDetail = true; showRoute(it) }
+        }
         findViewById<MaterialButton>(R.id.spot_search).setOnClickListener {
             hideKeyboard()
             collectConditions(false)?.let { renderSpots(it) }
         }
+        findViewById<RadioGroup>(R.id.spot_mode).setOnCheckedChangeListener { _, checked ->
+            val online = checked == R.id.mode_online
+            findViewById<View>(R.id.online_section).isVisible = online
+            findViewById<View>(R.id.local_section).isVisible = !online
+        }
         findViewById<View>(R.id.online_search).setOnClickListener {
             hideKeyboard()
+            findViewById<RadioGroup>(R.id.spot_mode).check(R.id.mode_online)
             onlineQuery = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
             val conditions = collectConditions(false) ?: return@setOnClickListener
             if (onlineQuery.isBlank()) {
@@ -314,7 +335,7 @@ class PlanningActivity : AppCompatActivity() {
             if (restoreRouteWhenLoaded) {
                 restoreRouteWhenLoaded = false
                 arrangeRoute()
-            } else if (showingRoute) currentRoute?.let(::renderRestArea)
+            } else if (showingRoute) currentRoute?.let { renderRestArea(it, routeDetail || (savedMode && !editingSaved)) }
             else if (showingSpots) collectConditions(false)?.let(::renderSpots)
             else if (departureSearchOpen) renderDepartureSearch()
         }
@@ -422,6 +443,34 @@ class PlanningActivity : AppCompatActivity() {
         return TripConditions(departure, time, budget, preferences, transportCost, departureTime, mealCost)
     }
 
+    private fun setBackLabel(label: Int) {
+        findViewById<MaterialButton>(R.id.planning_back).apply {
+            contentDescription = getString(label)
+            TooltipCompat.setTooltipText(this, contentDescription)
+        }
+    }
+
+    private fun ChipGroup.useTwoColumns() {
+        doOnLayout {
+            val columnWidth = (width - paddingStart - paddingEnd - chipSpacingHorizontal) / 2
+            for (i in 0 until childCount) getChildAt(i).updateLayoutParams { this.width = columnWidth }
+        }
+    }
+
+    private fun styleTimeChoices() {
+        for (id in listOf(R.id.time_two, R.id.time_half, R.id.time_day)) {
+            findViewById<TextView>(id).apply {
+                val value = text.toString()
+                val split = value.indexOf('\n')
+                if (split < 0) return@apply
+                text = SpannableString(value).apply {
+                    setSpan(StyleSpan(Typeface.BOLD), 0, split, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(RelativeSizeSpan(1.15f), 0, split, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+        }
+    }
+
     private fun setOptionalOpen(open: Boolean) {
         findViewById<View>(R.id.optional_panel).isVisible = open
         findViewById<MaterialButton>(R.id.optional_toggle).setText(
@@ -429,32 +478,47 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     private fun renderPlanningChrome(
-        step: Int?, showSave: Boolean = false, showEdit: Boolean = false, showNavigation: Boolean = false
+        step: Int?, showSave: Boolean = false, showEdit: Boolean = false, showNavigation: Boolean = false,
+        showDetails: Boolean = false
     ) {
-        findViewById<TextView>(R.id.route_step).apply {
-            if (step != null) setText(when (step) {
+        if (step != null) {
+            findViewById<TextView>(R.id.route_step).setText(when (step) {
                 1 -> R.string.planning_step
                 2 -> R.string.spots_step
                 else -> R.string.route_step
             })
+            findViewById<TextView>(R.id.route_step_name).setText(when (step) {
+                1 -> R.string.step_name_conditions
+                2 -> R.string.step_name_spots
+                else -> R.string.step_name_route
+            })
+            findViewById<ViewGroup>(R.id.planning_progress).apply {
+                for (i in 0 until childCount) getChildAt(i).setBackgroundResource(
+                    if (i < step) R.drawable.travel_step_bar_done else R.drawable.travel_step_bar)
+            }
         }
-        findViewById<LinearProgressIndicator>(R.id.planning_progress).apply {
-            if (step != null) progress = step
-        }
+        findViewById<TextView>(R.id.page_title).setText(when (step) {
+            1 -> R.string.planning_title
+            2 -> R.string.spots_title
+            3 -> R.string.route_title
+            else -> R.string.trip_detail_title
+        })
+        findViewById<View>(R.id.planning_subtitle).isVisible = step == 1
         findViewById<View>(R.id.conditions_next).isVisible = step == 1
         findViewById<View>(R.id.selected_count).isVisible = step == 2
         findViewById<View>(R.id.arrange_route).isVisible = step == 2
         findViewById<View>(R.id.save_trip).isVisible = showSave
+        findViewById<View>(R.id.route_details).isVisible = showDetails
         findViewById<View>(R.id.edit_trip).isVisible = showEdit
         showStepHeader = step != null
-        showFixedActions = step == 1 || step == 2 || showSave || showEdit
+        showFixedActions = step == 1 || step == 2 || showSave || showEdit || showDetails
         showTravelNavigation = showNavigation
         updateChromeVisibility()
     }
 
     private fun updateChromeVisibility() {
-        findViewById<View>(R.id.planning_back).isVisible = !compactKeyboardOpen && !showTravelNavigation
-        findViewById<View>(R.id.route_step).isVisible = showStepHeader && !compactKeyboardOpen
+        findViewById<View>(R.id.planning_header).isVisible = !compactKeyboardOpen && !showTravelNavigation
+        findViewById<View>(R.id.step_row).isVisible = showStepHeader && !compactKeyboardOpen
         findViewById<View>(R.id.planning_progress).isVisible = showStepHeader && !compactKeyboardOpen
         findViewById<View>(R.id.planning_actions).isVisible = showFixedActions && !compactKeyboardOpen
         findViewById<View>(R.id.travel_navigation).isVisible = showTravelNavigation
@@ -555,7 +619,10 @@ class PlanningActivity : AppCompatActivity() {
                 handler.postDelayed(searchRefresh, 350)
             }
             setOnEditorActionListener { _, action, _ ->
-                action == EditorInfo.IME_ACTION_SEARCH && findViewById<View>(searchButtonId).performClick()
+                val target = if (searchButtonId == R.id.spot_search &&
+                    findViewById<RadioGroup>(R.id.spot_mode).checkedRadioButtonId == R.id.mode_online
+                ) R.id.online_search else searchButtonId
+                action == EditorInfo.IME_ACTION_SEARCH && findViewById<View>(target).performClick()
             }
         }
     }
@@ -593,6 +660,7 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     private fun showSpots(conditions: TripConditions) {
+        routeDetail = false
         usage.show("spots")
         hideKeyboard()
         weatherPanel.cancel()
@@ -603,7 +671,7 @@ class PlanningActivity : AppCompatActivity() {
         renderPlanningChrome(2)
         findViewById<View>(R.id.conditions_panel).visibility = View.GONE
         findViewById<View>(R.id.spots_panel).visibility = View.VISIBLE
-        findViewById<MaterialButton>(R.id.planning_back).setText(R.string.back_conditions)
+        setBackLabel(R.string.back_conditions)
         findViewById<TextView>(R.id.conditions_summary).text = buildString {
             append(getString(R.string.conditions_summary,
                 conditions.departure.name, conditions.availableTime.minutes, conditions.budgetTwd))
@@ -786,17 +854,24 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.spots_panel).visibility = View.GONE
         findViewById<View>(R.id.route_panel).visibility = View.VISIBLE
         findViewById<View>(R.id.saved_trips_panel).visibility = View.GONE
-        findViewById<MaterialButton>(R.id.planning_back).setText(if (savedMode) R.string.back_my_trips else R.string.back_spots)
-        findViewById<TextView>(R.id.route_title).text = titleOverride.ifBlank {
-            getString(if (savedMode && !editingSaved) R.string.saved_trip_title else R.string.route_title)
-        }
+        setBackLabel(if (savedMode) R.string.back_my_trips else R.string.back_spots)
+        findViewById<TextView>(R.id.route_title).text = titleOverride.ifBlank { getString(R.string.v2_name_default) }
         val canEdit = !savedMode || editingSaved
-        renderPlanningChrome(if (canEdit) 3 else null, showSave = canEdit, showEdit = !canEdit)
+        val detail = routeDetail || !canEdit
+        renderPlanningChrome(if (canEdit && !detail) 3 else null, showSave = canEdit && detail, showEdit = !canEdit,
+            showDetails = canEdit && !detail)
+        findViewById<View>(R.id.route_map_group).isVisible = !detail || !canEdit
+        findViewById<View>(R.id.route_detail_top).isVisible = detail
+        findViewById<View>(R.id.route_detail_bottom).isVisible = detail
+        findViewById<TextView>(R.id.route_title).isVisible = detail || titleOverride.isNotBlank()
+        findViewById<TextView>(R.id.route_subtitle).text = if (detail)
+            getString(R.string.route_detail_subtitle, route.stops.size, route.totalMinutes)
+            else getString(R.string.route_subtitle, route.stops.count { !it.isRest })
         findViewById<View>(R.id.delete_trip).visibility = if (savedMode && !editingSaved) View.VISIBLE else View.GONE
         findViewById<View>(R.id.rename_trip).visibility = if (canEdit) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.route_estimate_method).text = savedMethod ?: routeEstimateMethod(route)
         savedTrips.state.value?.let { renderRouteSaveState(it) }
-        renderRestArea(route)
+        renderRestArea(route, detail)
         findViewById<TextView>(R.id.route_summary).text =
             getString(R.string.travel_route_overview, route.stops.size, route.totalMinutes)
         findViewById<TextView>(R.id.route_overview_details).text = buildString {
@@ -811,8 +886,8 @@ class PlanningActivity : AppCompatActivity() {
                 getString(R.string.v2_date, TripClock.format(it))
             } ?: getString(R.string.v2_date_missing))
         }
-        renderRouteStops(route, arrivals, canEdit)
-        findViewById<View>(R.id.route_edit_controls).isVisible = canEdit
+        renderRouteStops(route, arrivals, canEdit, detail)
+        findViewById<View>(R.id.route_edit_controls).isVisible = canEdit && !detail
         findViewById<View>(R.id.route_add_stops).setOnClickListener {
             if (savedTrips.state.value?.busy != true) showSpots(route.conditions)
         }
@@ -863,19 +938,29 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.planning_root).scrollTo(0, 0)
     }
 
-    private fun renderRouteStops(route: TripRoute, arrivals: List<Long>, canEdit: Boolean) {
+    private fun renderRouteStops(route: TripRoute, arrivals: List<Long>, canEdit: Boolean, detail: Boolean) {
         val list = findViewById<LinearLayout>(R.id.route_stop_list)
         list.removeAllViews()
         val departure = layoutInflater.inflate(R.layout.item_route_stop, list, false)
-        departure.findViewById<TextView>(R.id.route_stop_title).text =
-            getString(R.string.travel_route_departure, route.conditions.departure.name)
+        departure.findViewById<TextView>(R.id.route_stop_title).text = route.conditions.departure.name
+        departure.contentDescription = getString(R.string.travel_route_departure, route.conditions.departure.name)
+        departure.findViewById<TextView>(R.id.route_stop_badge).apply {
+            setText(R.string.route_start_badge)
+            isActivated = true
+            setTextColor(getColor(R.color.travel_surface))
+        }
+        departure.findViewById<View>(R.id.route_stop_tag).isVisible = true
         departure.findViewById<View>(R.id.route_stop_details).isVisible = false
         departure.findViewById<View>(R.id.route_stop_actions).isVisible = false
         list.addView(departure)
         route.stops.forEachIndexed { index, stop ->
             val row = layoutInflater.inflate(R.layout.item_route_stop, list, false)
             val title = if (stop.isRest) R.string.travel_route_rest_title else R.string.travel_route_stop_title
-            row.findViewById<TextView>(R.id.route_stop_title).text = getString(title, index + 1, stop.location.name)
+            row.findViewById<TextView>(R.id.route_stop_badge).text = (index + 1).toString()
+            row.findViewById<TextView>(R.id.route_stop_title).text =
+                if (stop.isRest) getString(R.string.travel_route_rest_name, stop.location.name) else stop.location.name
+            row.contentDescription = getString(title, index + 1, stop.location.name)
+            row.findViewById<View>(R.id.route_stop_details).isVisible = detail
             row.findViewById<TextView>(R.id.route_stop_details).text = buildList {
                 arrivals.getOrNull(index)?.let { time ->
                     add(getString(R.string.v2_arrival, TripClock.format(time),
@@ -940,13 +1025,13 @@ class PlanningActivity : AppCompatActivity() {
             }.show()
     }
 
-    private fun renderRestArea(route: TripRoute) {
+    private fun renderRestArea(route: TripRoute, detail: Boolean) {
         val added = route.stops.firstOrNull { it.isRest }
         val canEdit = !savedMode || editingSaved
         val suggestion = if (added == null && canEdit) RestArea.suggest(route, localSpots) else null
         val proposed = suggestion?.stops?.firstOrNull { it.isRest }
         val controls = findViewById<View>(R.id.rest_controls)
-        controls.visibility = if (added != null || proposed != null) View.VISIBLE else View.GONE
+        controls.visibility = if (!detail && (added != null || proposed != null)) View.VISIBLE else View.GONE
         if (controls.visibility == View.GONE) return
         findViewById<TextView>(R.id.rest_hint).text = if (suggestion != null && proposed != null) {
             getString(R.string.rest_suggestion, proposed.location.name, proposed.visitMinutes, suggestion.totalMinutes)
@@ -1129,6 +1214,7 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     private fun showSavedList() {
+        routeDetail = false
         usage.show("saved_trips")
         weatherPanel.cancel()
         findViewById<RouteMapView>(R.id.route_map).cancelLoading()
@@ -1139,7 +1225,7 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.spots_panel).visibility = View.GONE
         findViewById<View>(R.id.route_panel).visibility = View.GONE
         findViewById<View>(R.id.saved_trips_panel).visibility = View.VISIBLE
-        findViewById<MaterialButton>(R.id.planning_back).setText(R.string.back_home)
+        setBackLabel(R.string.back_home)
         findViewById<View>(R.id.planning_root).scrollTo(0, 0)
     }
 
@@ -1222,6 +1308,11 @@ class PlanningActivity : AppCompatActivity() {
     private fun goBack() {
         if (savedTrips.state.value?.busy == true) return
         hideKeyboard()
+        if (showingRoute && routeDetail && (!savedMode || editingSaved)) {
+            routeDetail = false
+            currentRoute?.let { showRoute(it) }
+            return
+        }
         if (savedMode) {
             if (editingSaved && showingSpots) {
                 showConditions()
@@ -1258,6 +1349,7 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     private fun showConditions() {
+        routeDetail = false
         usage.show("conditions")
         weatherPanel.cancel()
         findViewById<RouteMapView>(R.id.route_map).cancelLoading()
@@ -1269,7 +1361,7 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.saved_trips_panel).visibility = View.GONE
         findViewById<View>(R.id.conditions_panel).visibility = View.VISIBLE
         if (departureSearchOpen) renderDepartureSearch()
-        findViewById<MaterialButton>(R.id.planning_back).setText(if (editingSaved) R.string.back_my_trips else R.string.back_home)
+        setBackLabel(if (editingSaved) R.string.back_my_trips else R.string.back_home)
         findViewById<View>(R.id.planning_root).scrollTo(0, 0)
     }
 
@@ -1280,6 +1372,7 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("route_detail", routeDetail)
         outState.putBoolean("optional_open", findViewById<View>(R.id.optional_panel)?.isVisible == true)
         if (!::weatherPanel.isInitialized) {
             super.onSaveInstanceState(outState)
@@ -1337,6 +1430,7 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     private fun restoreDraft(state: Bundle) {
+        routeDetail = state.getBoolean("route_detail")
         state.getString("v2_draft_spots")?.let { payload ->
             runCatching { SavedTripCodec.decode(payload) }.getOrNull()?.let { snapshot ->
                 draftOrder = snapshot.stops
