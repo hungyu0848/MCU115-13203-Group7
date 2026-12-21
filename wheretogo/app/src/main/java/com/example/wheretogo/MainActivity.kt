@@ -1,6 +1,9 @@
 package com.example.wheretogo
 
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.content.Intent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -204,6 +207,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.form_title).setText(if (register) R.string.register_title else R.string.login_title)
         findViewById<TextView>(R.id.form_subtitle).setText(if (register) R.string.register_subtitle else R.string.login_subtitle)
         findViewById<View>(R.id.confirmation_layout).visibility = if (register) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.confirmation_label).visibility = if (register) View.VISIBLE else View.GONE
+        findViewById<TextInputLayout>(R.id.account_layout).helperText =
+            if (register) getString(R.string.account_hint) else null
+        findViewById<TextInputLayout>(R.id.password_layout).helperText =
+            if (register) getString(R.string.password_hint) else null
         val accountField = findViewById<TextInputEditText>(R.id.account)
         val passwordField = findViewById<TextInputEditText>(R.id.password)
         val confirmationField = findViewById<TextInputEditText>(R.id.confirmation)
@@ -244,7 +252,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<MaterialButton>(R.id.switch_page).apply {
-            setText(if (register) R.string.go_login else R.string.go_register)
+            val prefix = getString(if (register) R.string.go_login_prefix else R.string.go_register_prefix)
+            val action = getString(if (register) R.string.go_login_action else R.string.go_register_action)
+            text = SpannableString(prefix + action).apply {
+                setSpan(ForegroundColorSpan(getColor(R.color.travel_secondary_text)), 0, prefix.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            contentDescription = getString(if (register) R.string.go_login else R.string.go_register)
             setOnClickListener { model.navigate(if (register) AuthPage.LOGIN else AuthPage.REGISTER) }
         }
     }

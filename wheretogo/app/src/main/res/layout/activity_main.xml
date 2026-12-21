@@ -86,14 +86,38 @@
                 android:text="@string/login_subtitle"
                 android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
 
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/account_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_large" android:hint="@string/account_label" app:helperText="@string/account_hint">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/account" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textVisiblePassword|textNoSuggestions" android:singleLine="true" android:saveEnabled="false" android:importantForAutofill="no" />
+            <TextView
+                android:id="@+id/account_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/travel_space_large"
+                android:labelFor="@id/account"
+                android:text="@string/account_label"
+                android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/account_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" app:hintEnabled="false">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/account" android:hint="@string/account_placeholder" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textVisiblePassword|textNoSuggestions" android:singleLine="true" android:saveEnabled="false" android:importantForAutofill="no" />
             </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/password_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:hint="@string/password_label" app:helperText="@string/password_hint" app:endIconMode="password_toggle">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/password" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" android:singleLine="true" android:saveEnabled="false" android:importantForAutofill="no" />
+            <TextView
+                android:id="@+id/password_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/travel_space_medium"
+                android:labelFor="@id/password"
+                android:text="@string/password_label"
+                android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/password_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" app:hintEnabled="false" app:endIconMode="password_toggle">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/password" android:hint="@string/password_placeholder" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" android:singleLine="true" android:saveEnabled="false" android:importantForAutofill="no" />
             </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/confirmation_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:hint="@string/confirmation_label" app:endIconMode="password_toggle">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/confirmation" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" android:singleLine="true" android:saveEnabled="false" android:importantForAutofill="no" />
+            <TextView
+                android:id="@+id/confirmation_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/travel_space_medium"
+                android:labelFor="@id/confirmation"
+                android:text="@string/confirmation_label"
+                android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/confirmation_layout" style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" app:hintEnabled="false" app:endIconMode="password_toggle">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/confirmation" android:hint="@string/confirmation_placeholder" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textPassword" android:singleLine="true" android:saveEnabled="false" android:importantForAutofill="no" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <TextView android:id="@+id/message" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_medium" android:accessibilityLiveRegion="polite" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
