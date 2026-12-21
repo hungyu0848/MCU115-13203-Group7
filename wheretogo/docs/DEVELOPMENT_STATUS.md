@@ -1,5 +1,12 @@
 # 《今天去哪？》開發進度
 
+## 2026-12-21 照示意圖逐頁重排＋聯網為主
+
+- 完整更改與驗證見 `docs/CHANGES_2026-12-21.md`。commit：A `a887194`、授權照片 `fe18973`、B `be63db3`、C～F `1a90382`、G/H `5a50117`、聯網與修正 `356da87`。
+- 檢查通過：`:app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest` 成功，56 項單元測試通過，Lint 0 錯誤 89 警告。模擬器（唯讀 Pixel_8、QA 套件）人工走完註冊到個人中心，天氣自動查詢與線上景點納入推薦均確認。
+- 尚未驗證：instrumentation 測試（`RouteFlowTest`、`SprintFlowTest` 需配合新的行程詳情頁重跑）、深色模式、150% 字體。
+- 下一步：在模擬器重跑 instrumentation 測試並依結果調整；依展示順序彩排。
+
 ## 2026-12-21 依 A～H 示意圖改版 UI
 
 - 改版前先將工作區既有修改提交為 `f9f880a`（91 檔，未含 HW.zip、.vscode），資源檔另備份。之後每個畫面各一筆 commit：配色字級 `d49d854`、A 登入 `1830a1e`、B 首頁 `0f29529`、C/D 規劃步驟 `f1741ee`、E/F 地圖移至行程頁最上方 `678ecad`、G 行程卡片 `2acddf0`、H 個人中心 `485e751`。
