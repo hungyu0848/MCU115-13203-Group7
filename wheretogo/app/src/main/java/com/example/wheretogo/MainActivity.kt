@@ -9,7 +9,6 @@ import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +16,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnPreDraw
-import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModelProvider
 import com.example.wheretogo.auth.AccountRules
@@ -31,7 +29,6 @@ import com.google.android.material.textfield.TextInputLayout
 class MainActivity : AppCompatActivity() {
     private lateinit var model: AuthViewModel
     private var shownPage: AuthPage? = null
-    private var recentTrips: SavedTripViewModel? = null
     private var pendingHomeHeading: View? = null
     private val usage by lazy { PageUsage(this) }
     private val profileResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -72,10 +69,11 @@ class MainActivity : AppCompatActivity() {
             findViewById<View>(R.id.main).applyTravelInsets(padTop = state.page == AuthPage.SESSION)
             if (state.page == AuthPage.SESSION) {
                 focusHomeHeading()
-                findViewById<MaterialButton>(R.id.logout).apply {
-                    TooltipCompat.setTooltipText(this, getString(R.string.logout))
-                    setOnClickListener { model.logout() }
+                findViewById<MaterialButton>(R.id.header_profile).apply {
+                    TooltipCompat.setTooltipText(this, getString(R.string.profile_title))
+                    setOnClickListener { openProfile() }
                 }
+                findViewById<View>(R.id.shortcut_trips).setOnClickListener { openTrips() }
                 findViewById<MaterialButton>(R.id.start_planning).setOnClickListener {
                     ProjectRecords.usage(this, "start_planning")
                     startActivity(Intent(this, PlanningActivity::class.java))
@@ -86,12 +84,6 @@ class MainActivity : AppCompatActivity() {
                         R.id.open_profile -> openProfile()
                     }
                 }
-                if (recentTrips == null) {
-                    recentTrips = ViewModelProvider(this)[SavedTripViewModel::class.java].also {
-                        it.state.observe(this, ::renderRecentTrips)
-                    }
-                }
-                refreshRecentTrips()
             } else configureForm(state.page)
         }
         findViewById<TextView>(R.id.message).apply {
@@ -100,7 +92,8 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.progress).visibility = if (state.busy) View.VISIBLE else View.GONE
         if (state.page == AuthPage.SESSION) {
-            findViewById<View>(R.id.logout).isEnabled = !state.busy
+            findViewById<View>(R.id.header_profile).isEnabled = !state.busy
+            findViewById<View>(R.id.shortcut_trips).isEnabled = !state.busy
             findViewById<View>(R.id.start_planning).isEnabled = !state.busy
             findViewById<View>(R.id.my_trips).isEnabled = !state.busy
             findViewById<View>(R.id.open_profile).isEnabled = !state.busy
@@ -117,7 +110,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         usage.resume()
-        if (shownPage == AuthPage.SESSION) refreshRecentTrips()
     }
 
     override fun onPause() {
@@ -155,11 +147,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshRecentTrips() {
-        val accountId = SavedTripViewModel.activeAccountId(this)
-        if (accountId > 0) recentTrips?.loadRecent(accountId)
-    }
-
     private fun openTrips(tripId: Long = 0) {
         if (model.state.value?.busy == true) return
         startActivity(Intent(this, PlanningActivity::class.java)
@@ -183,23 +170,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         internal const val EXTRA_OPEN_PROFILE = "open_profile_tab"
-    }
-
-    private fun renderRecentTrips(state: SavedTripViewModel.State) {
-        if (shownPage != AuthPage.SESSION) return
-        val accountId = SavedTripViewModel.activeAccountId(this)
-        val records = state.records.orEmpty().filter { it.accountId == accountId }
-        val status = when {
-            state.busy && records.isEmpty() -> R.string.processing
-            state.message != null -> state.message
-            else -> null
-        }
-        findViewById<View>(R.id.recent_heading).isVisible = records.isNotEmpty()
-        findViewById<TextView>(R.id.recent_status).apply {
-            text = status?.let { getString(it) }.orEmpty()
-            visibility = if (status == null) View.GONE else View.VISIBLE
-        }
-        findViewById<LinearLayout>(R.id.recent_trips).showTripCards(records, !state.busy, ::openTrips)
     }
 
     private fun configureForm(page: AuthPage) {
