@@ -18,6 +18,7 @@
     <dimen name="travel_nav_item_height">60dp</dimen>
     <dimen name="travel_nav_icon_size">20dp</dimen>
     <dimen name="travel_auth_hero_height">380dp</dimen>
+    <dimen name="travel_hero_scrim_height">240dp</dimen>
     <dimen name="travel_auth_brand_top">56dp</dimen>
     <dimen name="travel_auth_form_overlap">-24dp</dimen>
     <dimen name="travel_hero_fade_height">120dp</dimen>
