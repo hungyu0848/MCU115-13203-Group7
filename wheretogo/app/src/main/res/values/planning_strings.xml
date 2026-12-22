@@ -6,7 +6,7 @@
     <string name="time_half_box">半天\n約 4 小時</string>
     <string name="time_day_box">一天\n約 8 小時</string>
     <string name="departure_label">出發地</string>
-    <string name="departure_hint">選擇出發地</string>
+    <string name="departure_hint">輸入地點搜尋出發地</string>
     <string name="departure_help">可選常用地點、搜尋北臺灣景點，或使用目前位置。</string>
     <string name="time_label">可用時間</string>
     <string name="time_help">時間上限・含交通</string>
@@ -25,7 +25,7 @@
     <string name="transport_cost_over_budget">預留交通費已超過每人預算。</string>
     <string name="transport_cost_reserved">已預留交通費 NT$ %1$d／人</string>
     <string name="departure_search_show">點選搜尋地點</string>
-    <string name="departure_search_hide">收起搜尋</string>
+    <string name="departure_search_hide">取消</string>
     <string name="departure_search_hint">輸入地名、地址或車站</string>
     <string name="departure_search">搜尋地點</string>
     <string name="departure_search_empty">找不到這個地點，換個關鍵字試試。</string>
@@ -60,7 +60,7 @@
     <string name="online_budget_note">部分景點的入場費仍待確認。預算合計涵蓋已知費用，可出發前查詢官方資訊。</string>
     <string name="online_route_stop">%1$d　%2$s\n%3$s\n預設停留 %4$d 分鐘 · 入場費未確認</string>
     <string name="online_route_summary">%1$d 站 · 參觀順序\n交通粗估 %2$d 分鐘 + 停留 %3$d 分鐘\n合計約 %4$d 分鐘 · 已知入場費 NT$ %5$d／人（部分費用待確認）</string>
-    <string name="estimate_note">景點依直線距離 × 1.5、平均 25 km/h 分別試算往返時間。預算涵蓋已知入場費和你填寫的交通預留額。多點行程的全程時間與費用會在安排順序時重新檢查。</string>
+    <string name="estimate_note">景點依直線距離 × 1.5、平均 45 km/h 分別試算往返時間。預算涵蓋已知入場費和你填寫的交通預留額。多點行程的全程時間與費用會在安排順序時重新檢查。</string>
     <string name="source_link">查看官方資訊</string>
     <string name="browser_unavailable">找不到可開啟網頁的應用程式。</string>
     <string name="spot_summary">%1$s\n直線 %2$.1f km · 停留 %3$d 分 · %4$s</string>

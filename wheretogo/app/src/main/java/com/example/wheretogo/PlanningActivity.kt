@@ -26,7 +26,6 @@ import android.os.LocaleList
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.TextView
@@ -38,8 +37,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.widget.doAfterTextChanged
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.appcompat.widget.PopupMenu
 import com.google.android.material.button.MaterialButton
@@ -204,23 +201,25 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.optional_toggle).setOnClickListener {
             setOptionalOpen(!findViewById<View>(R.id.optional_panel).isVisible)
         }
-        val departure = findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
-        departure.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line,
-            PlanningCatalog.departures.map { it.name }))
-        departure.setOnItemClickListener { _, _, position, _ ->
-            departureIndex = position
-            onlineDeparture = null
-            findViewById<TextInputLayout>(R.id.departure_layout).error = null
-        }
-        findViewById<View>(R.id.departure_search_toggle).setOnClickListener {
-            setDepartureSearchOpen(!departureSearchOpen)
-            if (departureSearchOpen) {
-                if (departureQueryField.requestFocus()) departureQueryField.post {
-                    if (departureQueryField.isShown && departureQueryField.hasFocus()) {
-                        WindowCompat.getInsetsController(window, departureQueryField).show(WindowInsetsCompat.Type.ime())
-                    }
+        // The departure is always found by typing: tapping the field opens the search box in its place.
+        val openSearch = View.OnClickListener {
+            setDepartureSearchOpen(true)
+            // Focus once the search box is laid out, so typing goes straight into it.
+            departureQueryField.post {
+                if (departureQueryField.isShown && departureQueryField.requestFocus()) {
+                    getSystemService(InputMethodManager::class.java)
+                        ?.showSoftInput(departureQueryField, InputMethodManager.SHOW_IMPLICIT)
                 }
-            } else hideKeyboard()
+            }
+        }
+        findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice).apply {
+            isFocusable = false
+            setOnClickListener(openSearch)
+        }
+        findViewById<TextInputLayout>(R.id.departure_layout).setEndIconOnClickListener(openSearch)
+        findViewById<View>(R.id.departure_search_toggle).setOnClickListener {
+            setDepartureSearchOpen(false)
+            hideKeyboard()
         }
         findViewById<View>(R.id.departure_search).setOnClickListener {
             hideKeyboard()
@@ -618,8 +617,9 @@ class PlanningActivity : AppCompatActivity() {
     private fun setDepartureSearchOpen(open: Boolean) {
         departureSearchOpen = open
         findViewById<View>(R.id.departure_search_panel).visibility = if (open) View.VISIBLE else View.GONE
-        findViewById<MaterialButton>(R.id.departure_search_toggle).setText(
-            if (open) R.string.departure_search_hide else R.string.departure_search_show)
+        findViewById<View>(R.id.departure_layout).isVisible = !open
+        // Invisible rather than gone, so the heading does not jump when the search opens.
+        findViewById<View>(R.id.departure_search_toggle).visibility = if (open) View.VISIBLE else View.INVISIBLE
         if (open) renderDepartureSearch()
     }
 

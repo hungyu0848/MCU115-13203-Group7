@@ -39,7 +39,7 @@
             <LinearLayout android:id="@+id/conditions_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                     <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:labelFor="@id/departure_choice" android:text="@string/departure_label" android:textAppearance="@style/TextAppearance.WhereToGo.Item" android:accessibilityHeading="true" />
-                    <com.google.android.material.button.MaterialButton android:id="@+id/departure_search_toggle" style="@style/Widget.WhereToGo.Button.Text.Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" android:text="@string/departure_search_show" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/departure_search_toggle" android:visibility="invisible" android:text="@string/departure_search_hide" style="@style/Widget.WhereToGo.Button.Text.Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="@dimen/travel_touch_target" />
                 </LinearLayout>
                 <com.google.android.material.textfield.TextInputLayout android:id="@+id/departure_layout" style="@style/Widget.WhereToGo.Field.Dropdown" android:layout_width="match_parent" android:layout_height="wrap_content" app:hintEnabled="false" app:startIconDrawable="@drawable/ic_place" app:startIconTint="@color/travel_text" app:endIconDrawable="@drawable/ic_chevron_end" app:endIconTint="@color/travel_secondary_text">
                     <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/departure_choice" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/departure_hint" android:inputType="none" android:importantForAutofill="no" />
@@ -87,7 +87,6 @@
                     <com.google.android.material.chip.Chip android:id="@+id/pref_photo" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_photo" />
                     <com.google.android.material.chip.Chip android:id="@+id/pref_outdoors" style="@style/Widget.WhereToGo.Filter.Box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/pref_outdoors" />
                 </com.google.android.material.chip.ChipGroup>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/preference_empty_note" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
                 <com.google.android.material.button.MaterialButton android:id="@+id/optional_toggle"
                     style="@style/Widget.WhereToGo.Button.Text.Small" android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/travel_space_medium" android:minHeight="@dimen/travel_touch_target" android:text="@string/travel_optional_open" />
