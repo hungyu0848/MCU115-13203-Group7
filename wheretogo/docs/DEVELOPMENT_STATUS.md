@@ -7,7 +7,10 @@
 - 天氣查詢（企畫書示意圖 B）：`WeatherActivity` 可搜尋地點，看今天到後天 09–21 時每 3 小時的預報，任一時段降雨機率 60% 以上提醒帶雨衣；有儲存行程時預設帶入最近一筆的第一站。
 - 其他：景點卡片標示類型、拿掉詳情裡的系統說明；線上資料標示免費的景點顯示 NT$ 0；時間改「2 小時 14 分」；行程自動命名（如「淡水半日遊」）；過期的行程按編輯會改成新的出發時間；首頁只放最近一筆行程；App 圖示換成路線圖案（Android 8 以上）。
 - 檢查通過：`testDebugUnitTest` 64 個全過、`lintDebug` 0 errors／104 warnings、`assembleDebugAndroidTest` 與 `assembleQa` 成功。模擬器人工操作：天氣查詢、未營業提醒、橫向、150% 字級、切換深色模式、儲存、過期行程再編輯、個人中心，過程沒有閃退。
-- 尚未驗證：中文輸入搜尋（adb 無法輸入中文）、儀器測試沒有執行；`PlanningFlowTest`、`RouteFlowTest`、`SprintFlowTest` 仍用已移除的出發地下拉選單選地點，需改寫才能通過。App 固定使用淺色配色，沒有深色版。
+- 儀器測試：`PlanningFlowTest`、`RouteFlowTest`、`SprintFlowTest` 改用打字搜尋選出發地（共用 `DepartureSearch.kt`），並配合改版後的行程頁／詳情頁。唯讀 Pixel 8 上以 `-PisolatedQa=true :app:assembleQa :app:assembleQaAndroidTest` 的 APK 執行，10/10 通過、沒有略過：先在登出狀態跑 `SprintFlowTest`（它會註冊 `qa_` 帳號並保持登入），再跑另外兩組。`onlineChineseDepartureSearchFindsAnOrdinaryPlace` 會真的上網搜尋「淡水老街」，服務連不上時略過。
+- 模擬器剛開機時負載很高，密碼雜湊會讓註冊超過 90 秒而逾時；等 load average 降到 5 以下再跑，註冊與登入各約 25–40 秒。
+- 尚未驗證：實體手機的中文鍵盤操作。App 固定使用淺色配色，沒有深色版。
+- GitHub repo 是公開的，企畫書 PDF 有組員姓名與學號，因此不納入版本控制，只留在本機 `docs/`。
 
 ## 2026-12-22 出發地只用打字搜尋＋使用體驗檢查
 

@@ -18,7 +18,6 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import org.junit.Assert.*
 import org.junit.Before
@@ -33,10 +32,7 @@ class RouteFlowTest {
         QaSessionGuard.requireExisting()
     }
 
-    private fun chooseDepartureAndSpots(activity: PlanningActivity) {
-        val departure = activity.findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
-        departure.setText(PlanningCatalog.departures[0].name, false)
-        requireNotNull(departure.onItemClickListener).onItemClick(null, null, 0, 0)
+    private fun openSpots(activity: PlanningActivity) {
         activity.findViewById<View>(R.id.conditions_next).performClick()
     }
 
@@ -66,14 +62,16 @@ class RouteFlowTest {
 
     @Test fun combinedTimeWarnsWithoutDroppingSelectionsThenDayTripSurvivesRecreation() {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
+            scenario.chooseDeparture()
             scenario.onActivity { activity ->
-                chooseDepartureAndSpots(activity)
+                activity.findViewById<RadioGroup>(R.id.time_choices).check(R.id.time_two)
+                openSpots(activity)
                 assertFalse(activity.findViewById<View>(R.id.arrange_route).isEnabled)
                 PlanningCatalog.attractions.forEach { chooseStop(activity, it) }
                 activity.findViewById<View>(R.id.arrange_route).performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.route_panel).visibility)
                 assertTrue(activity.findViewById<TextView>(R.id.route_limit_warning).text.contains("超出可用時間"))
-                assertTrue(activity.findViewById<View>(R.id.save_trip).isEnabled)
+                assertTrue(activity.findViewById<View>(R.id.route_details).isShown)
                 activity.findViewById<View>(R.id.planning_back).performClick()
                 assertEquals(activity.getString(R.string.selected_count, 3),
                     activity.findViewById<TextView>(R.id.selected_count).text.toString())
@@ -84,18 +82,21 @@ class RouteFlowTest {
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.route_panel).visibility)
                 assertEquals(4, rows(activity).childCount)
                 assertFalse(activity.findViewById<TextView>(R.id.route_limit_warning).text.contains("超出可用時間"))
-                assertTrue(activity.findViewById<View>(R.id.route_navigation).isShown)
                 assertTrue(activity.findViewById<View>(R.id.route_add_stops).isShown)
                 assertTrue(activity.findViewById<View>(R.id.route_edit_conditions).isShown)
                 assertTrue(activity.findViewById<View>(R.id.weather_load).isEnabled)
                 assertEquals("", activity.findViewById<TextView>(R.id.weather_status).text.toString())
+                activity.findViewById<View>(R.id.route_details).performClick()
+                assertTrue(activity.findViewById<View>(R.id.route_navigation).isShown)
+                assertTrue(activity.findViewById<View>(R.id.save_trip).isShown)
+                assertTrue(activity.findViewById<View>(R.id.save_trip).isEnabled)
+                activity.findViewById<View>(R.id.planning_back).performClick()
+                assertTrue(activity.findViewById<View>(R.id.route_details).isShown)
             }
             scenario.recreate()
             scenario.onActivity { activity ->
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.route_panel).visibility)
                 assertEquals(4, rows(activity).childCount)
-                assertTrue(activity.findViewById<View>(R.id.route_navigation).isShown)
-                assertEquals("", activity.findViewById<TextView>(R.id.weather_status).text.toString())
                 assertTrue(stopTitle(activity, 1).contains(PlanningCatalog.attractions.first().location.name))
                 activity.findViewById<View>(R.id.planning_back).performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.spots_panel).visibility)
@@ -107,8 +108,9 @@ class RouteFlowTest {
 
     @Test fun stopMenusKeepReorderingAndNavigationAvailableForMultipleSegments() {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
+            scenario.chooseDeparture()
             scenario.onActivity { activity ->
-                chooseDepartureAndSpots(activity)
+                openSpots(activity)
                 PlanningCatalog.attractions.forEach { chooseStop(activity, it) }
                 activity.findViewById<View>(R.id.arrange_route).performClick()
             }
@@ -118,15 +120,21 @@ class RouteFlowTest {
             onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
             openStopMenu(scenario, 1)
             onView(withText(R.string.v2_down)).inRoot(isPlatformPopup()).perform(click())
+            // A tapped menu row acts after a short pressed-state delay, so wait for its result.
+            await(scenario) { stopTitle(it, 2).contains(PlanningCatalog.attractions.first().location.name) }
             scenario.onActivity {
-                assertTrue(stopTitle(it, 2).contains(PlanningCatalog.attractions.first().location.name))
-                it.findViewById<View>(R.id.route_navigation).performClick()
+                it.findViewById<View>(R.id.route_details).performClick()
+                val navigation = it.findViewById<View>(R.id.route_navigation)
+                assertTrue(navigation.isShown)
+                navigation.performClick()
             }
             onView(withText(R.string.v2_all_stops)).inRoot(isDialog()).check(matches(isDisplayed()))
             onView(withText(android.R.string.cancel)).inRoot(isDialog()).perform(click())
-            for (row in listOf(1, 3)) {
+            scenario.onActivity { it.findViewById<View>(R.id.planning_back).performClick() }
+            for ((index, row) in listOf(1, 3).withIndex()) {
                 openStopMenu(scenario, row)
                 onView(withText(R.string.v2_rest_here)).inRoot(isPlatformPopup()).perform(click())
+                await(scenario) { rows(it).childCount == 5 + index }
             }
             var firstSegment = ""
             var secondSegment = ""
@@ -134,7 +142,10 @@ class RouteFlowTest {
                 assertEquals(6, rows(it).childCount)
                 firstSegment = it.getString(R.string.v2_map_segment, 1)
                 secondSegment = it.getString(R.string.v2_map_segment, 2)
-                it.findViewById<View>(R.id.route_navigation).performClick()
+                it.findViewById<View>(R.id.route_details).performClick()
+                val navigation = it.findViewById<View>(R.id.route_navigation)
+                assertTrue(navigation.isShown)
+                navigation.performClick()
             }
             onView(withText(firstSegment)).inRoot(isDialog()).check(matches(isDisplayed()))
             onView(withText(secondSegment)).inRoot(isDialog()).perform(click())
@@ -147,8 +158,9 @@ class RouteFlowTest {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
             val requests = AtomicInteger()
             val firstTile = java.util.concurrent.atomic.AtomicReference<MapTile>()
+            scenario.chooseDeparture()
             scenario.onActivity { activity ->
-                chooseDepartureAndSpots(activity)
+                openSpots(activity)
                 activity.findViewById<RouteMapView>(R.id.route_map).tileLoader = { tile ->
                     if (requests.incrementAndGet() > 1) throw IOException("Test network failure")
                     firstTile.set(tile)
@@ -171,7 +183,7 @@ class RouteFlowTest {
             }
             await(scenario) { it.findViewById<RouteMapView>(R.id.route_map).loadState == MapLoadState.READY }
             scenario.onActivity { activity ->
-                assertFalse(activity.findViewById<View>(R.id.load_route_map).isEnabled)
+                assertFalse(activity.findViewById<View>(R.id.load_route_map).isShown)
                 val completed = requests.get()
                 activity.findViewById<RouteMapView>(R.id.route_map).loadVisibleTiles()
                 assertEquals(completed, requests.get())

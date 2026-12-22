@@ -12,13 +12,13 @@ import androidx.core.widget.NestedScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,10 +57,8 @@ class SprintFlowTest {
             home.onActivity { assertTrue(it.findViewById<View>(R.id.nav_home).isSelected) }
         }
         ActivityScenario.launch(PlanningActivity::class.java).use { planning ->
+            planning.chooseDeparture()
             planning.onActivity { activity ->
-                val origin = activity.findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
-                origin.setText(PlanningCatalog.departures.first().name, false)
-                requireNotNull(origin.onItemClickListener).onItemClick(null, null, 0, 0)
                 activity.findViewById<View>(R.id.conditions_next).performClick()
                 activity.findViewById<TextInputEditText>(R.id.spot_query).setText(spot.location.name)
                 activity.findViewById<View>(R.id.spot_search).performClick()
@@ -68,7 +66,7 @@ class SprintFlowTest {
                 val firstSpot = (0 until list.childCount).map(list::getChildAt).single { it.tag == spot.id }
                 firstSpot.findViewById<MaterialCheckBox>(R.id.spot_checked).isChecked = true
                 activity.findViewById<View>(R.id.arrange_route).performClick()
-                assertTrue(activity.visible(R.id.route_summary))
+                assertTrue(activity.visible(R.id.route_panel))
             }
             planning.onActivity { activity ->
                 val stops = activity.findViewById<LinearLayout>(R.id.route_stop_list)
@@ -80,8 +78,13 @@ class SprintFlowTest {
                 assertTrue(actions.performClick())
             }
             onView(withText(R.string.v2_rest_here)).inRoot(isPlatformPopup()).perform(click())
+            // A tapped menu row acts after a short pressed-state delay, so wait for its result.
+            await(planning, "rest stop added") {
+                it.hasText(R.id.rest_hint, R.string.rest_included, spot.location.name)
+            }
             planning.onActivity { activity ->
-                assertTrue(activity.hasText(R.id.rest_hint, R.string.rest_included, spot.location.name))
+                activity.findViewById<View>(R.id.route_details).performClick()
+                assertTrue(activity.visible(R.id.save_trip))
                 activity.findViewById<View>(R.id.save_trip).performClick()
             }
             await(planning, "saved trip confirmation") { it.hasText(R.id.trip_save_status, R.string.trip_saved) }
@@ -91,21 +94,24 @@ class SprintFlowTest {
             await(trips, "saved trip row") { it.findViewById<LinearLayout>(R.id.saved_trips_list).childCount == 1 }
             trips.onActivity { assertTrue(it.findViewById<View>(R.id.my_trips).isSelected) }
             trips.onActivity { it.findViewById<LinearLayout>(R.id.saved_trips_list).getChildAt(0).performClick() }
-            await(trips, "saved details from the provider") { 
+            await(trips, "saved details from the provider") {
                 it.findViewById<TextView>(R.id.route_title).text.toString() ==
-                    TripTitle.suggest(listOf(spot), AvailableTime.HALF_DAY) }
+                    TripTitle.suggest(listOf(spot), AvailableTime.HALF_DAY)
+            }
             trips.recreate()
             await(trips, "restored detail and rest stop") {
                 it.visible(R.id.route_panel) &&
-                    it.hasText(R.id.rest_hint, R.string.rest_included, spot.location.name)
+                    it.findViewById<LinearLayout>(R.id.route_stop_list).getChildAt(2)
+                        ?.findViewById<TextView>(R.id.route_stop_title)?.text?.toString() ==
+                        it.getString(R.string.travel_route_rest_name, spot.location.name)
             }
             trips.onActivity { it.findViewById<View>(R.id.delete_trip).performClick() }
-            onView(withId(android.R.id.button2)).perform(click())
+            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click())
             trips.onActivity {
                 assertTrue(it.visible(R.id.route_panel))
                 it.findViewById<View>(R.id.delete_trip).performClick()
             }
-            onView(withId(android.R.id.button1)).perform(click())
+            onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
             await(trips, "confirmed deletion from the QA account") { it.hasText(R.id.saved_trips_status, R.string.trip_deleted) }
             trips.onActivity { assertEquals(0, it.findViewById<LinearLayout>(R.id.saved_trips_list).childCount) }
         }

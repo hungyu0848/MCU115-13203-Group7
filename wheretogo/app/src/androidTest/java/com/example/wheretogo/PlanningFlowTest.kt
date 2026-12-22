@@ -8,26 +8,27 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.pressImeActionButton
+import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
-import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.Chip
-import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.junit.Assert.*
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.allOf
 
 /** Run with an existing QA session; does not create accounts, log out, or clear data. */
 @RunWith(AndroidJUnit4::class)
@@ -36,17 +37,35 @@ class PlanningFlowTest {
         QaSessionGuard.requireExisting()
     }
 
-    @Test fun actualDepartureDropdownSelectionReachesRecommendations() {
+    @Test fun typedChineseDepartureSearchReachesRecommendations() {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
             awaitFocusedActivity(PlanningActivity::class.java)
             onView(withId(R.id.departure_choice)).perform(click())
-            onData(equalTo(PlanningCatalog.departures.first().name)).inRoot(isPlatformPopup()).perform(click())
+            onView(withId(R.id.departure_query)).perform(replaceText(TEST_DEPARTURE.take(3)), pressImeActionButton())
+            awaitDeparture(scenario) { TEST_DEPARTURE in it.departureNames() }
+            onView(allOf(withId(R.id.place_name), withText(TEST_DEPARTURE))).perform(scrollTo(), click())
             scenario.onActivity { activity ->
                 activity.findViewById<View>(R.id.conditions_next).performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.spots_panel).visibility)
                 assertTrue(activity.findViewById<TextView>(R.id.conditions_summary).text
-                    .startsWith(PlanningCatalog.departures.first().name))
+                    .startsWith(TEST_DEPARTURE))
             }
+        }
+    }
+
+    /** Needs a connection: the place is not in the built-in catalogue. Skipped when the service is unreachable. */
+    @Test fun onlineChineseDepartureSearchFindsAnOrdinaryPlace() {
+        ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
+            awaitFocusedActivity(PlanningActivity::class.java)
+            onView(withId(R.id.departure_choice)).perform(click())
+            onView(withId(R.id.departure_query)).perform(replaceText("淡水老街"), pressImeActionButton())
+            var failed = false
+            awaitDeparture(scenario) {
+                failed = it.findViewById<TextView>(R.id.departure_search_status).text.toString() ==
+                    it.getString(R.string.departure_search_failed)
+                failed || it.departureNames().any { name -> name.contains("淡水") }
+            }
+            assumeFalse("Place search service unavailable", failed)
         }
     }
 
@@ -56,9 +75,9 @@ class PlanningFlowTest {
                 activity.findViewById<View>(R.id.conditions_next).performClick()
                 assertEquals(activity.getString(R.string.departure_error),
                     activity.findViewById<TextInputLayout>(R.id.departure_layout).error.toString())
-                val departure = activity.findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
-                departure.setText(PlanningCatalog.departures[0].name, false)
-                requireNotNull(departure.onItemClickListener).onItemClick(null, null, 0, 0)
+            }
+            scenario.chooseDeparture()
+            scenario.onActivity { activity ->
                 activity.findViewById<Chip>(R.id.budget_custom).performClick()
                 activity.findViewById<TextInputEditText>(R.id.custom_budget).setText("")
                 activity.findViewById<View>(R.id.conditions_next).performClick()
@@ -74,10 +93,8 @@ class PlanningFlowTest {
 
     @Test fun rotationAndSearchRetainSelectionAndReturningKeepsConditions() {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
+            scenario.chooseDeparture()
             scenario.onActivity { activity ->
-                val departure = activity.findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
-                departure.setText(PlanningCatalog.departures[0].name, false)
-                requireNotNull(departure.onItemClickListener).onItemClick(null, null, 0, 0)
                 activity.findViewById<RadioGroup>(R.id.time_choices).check(R.id.time_day)
                 activity.findViewById<Chip>(R.id.budget_custom).performClick()
                 activity.findViewById<TextInputEditText>(R.id.custom_budget).setText("750")
@@ -109,7 +126,7 @@ class PlanningFlowTest {
     @Test fun chineseImeSearchAndSpotDisclosure() {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                activity.findViewById<View>(R.id.departure_search_toggle).performClick()
+                activity.findViewById<View>(R.id.departure_choice).performClick()
                 val keyword = PlanningCatalog.attractions.first().location.name
                 val departureQuery = activity.findViewById<TextInputEditText>(R.id.departure_query)
                 assertTrue(departureQuery.imeHintLocales?.toLanguageTags()?.contains("zh-TW") == true)
@@ -118,10 +135,11 @@ class PlanningFlowTest {
                 assertTrue(departureInput.commitText(keyword, 1))
                 assertEquals(keyword, departureQuery.text.toString())
                 activity.findViewById<View>(R.id.departure_search_toggle).performClick()
-
-                val departure = activity.findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
-                departure.setText(PlanningCatalog.departures[0].name, false)
-                requireNotNull(departure.onItemClickListener).onItemClick(null, null, 0, 0)
+                assertEquals(View.GONE, activity.findViewById<View>(R.id.departure_search_panel).visibility)
+            }
+            scenario.chooseDeparture()
+            scenario.onActivity { activity ->
+                val keyword = PlanningCatalog.attractions.first().location.name
                 activity.findViewById<View>(R.id.conditions_next).performClick()
                 val spotQuery = activity.findViewById<TextInputEditText>(R.id.spot_query)
                 assertTrue(spotQuery.requestFocus())
@@ -168,6 +186,16 @@ class PlanningFlowTest {
             awaitFocusedActivity(MainActivity::class.java)
             onView(withId(R.id.start_planning)).check(matches(isDisplayed()))
         }
+    }
+
+    private fun awaitDeparture(scenario: ActivityScenario<PlanningActivity>, ready: (PlanningActivity) -> Boolean) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 25_000
+        var done = false
+        do {
+            scenario.onActivity { done = ready(it) }
+            if (!done) android.os.SystemClock.sleep(50)
+        } while (!done && android.os.SystemClock.uptimeMillis() < deadline)
+        assertTrue("Departure search did not finish within 25 seconds", done)
     }
 
     private fun awaitFocusedActivity(type: Class<out Activity>) {
