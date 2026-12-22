@@ -1,5 +1,5 @@
 <resources>
-    <string name="travel_navigation_options">導航選項</string>
+    <string name="travel_navigation_options">用地圖 App 導航</string>
     <string name="travel_next_destination">下一站 · %1$s</string>
     <string name="travel_route_order">景點順序</string>
     <string name="travel_route_map_heading">路線地圖（直線示意）</string>

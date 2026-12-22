@@ -38,4 +38,13 @@ class PlanningCatalogTest {
         assertEquals(PlanningCatalog.distanceKm(start, origin), PlanningCatalog.distanceKm(origin, start), 0.000001)
         assertTrue(PlanningCatalog.distanceKm(start, origin) in 9.0..11.0)
     }
+
+    @Test fun aFullDayStillPrefersNearbySpots() {
+        val base = PlanningCatalog.attractions.first()
+        val near = base.copy(id = "near", location = Departure("近", 25.05, 121.30))
+        val far = base.copy(id = "far", location = Departure("遠", 25.13, 121.70))
+        val origin = Departure("桃園", 25.0, 121.3)
+        assertEquals(listOf("near", "far"), PlanningCatalog.recommend(
+            TripConditions(origin, AvailableTime.ONE_DAY, 1000), catalogue = listOf(far, near)).map { it.id })
+    }
 }

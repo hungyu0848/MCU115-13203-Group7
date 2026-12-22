@@ -1,7 +1,7 @@
 <resources>
     <string name="weather_title">目的地天氣預報</string>
     <string name="weather_explanation">依各站預計抵達時間顯示相近的整點預報。超出資料範圍時顯示暫無預報。</string>
-    <string name="weather_load">查詢各景點天氣</string>
+    <string name="weather_load">重新整理</string>
     <string name="weather_loading">正在查詢天氣…</string>
     <string name="weather_complete">查詢完成；資料可能因地區而缺少部分欄位。</string>
     <string name="weather_partial">部分景點查詢失敗，請稍後重試。</string>

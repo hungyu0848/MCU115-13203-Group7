@@ -75,6 +75,7 @@ object PlanningCatalog {
     private const val PREFERENCE_WEIGHT = .30
     private const val TIME_WEIGHT = .20
     private const val BUDGET_WEIGHT = .15
+    private const val NEAR_KM = 40.0
 
     fun recommend(conditions: TripConditions, query: String = "",
                   catalogue: List<LocalAttraction> = attractions): List<LocalAttraction> =
@@ -89,7 +90,10 @@ object PlanningCatalog {
             if (distance <= .05 || budget < 0 || (spot.feeKnown && spot.admissionTwd > budget) ||
                 total > timeLimit || preference == 0.0 ||
                 TripClock.isOpen(spot, conditions.departureEpochSeconds?.plus(travel * 60)) == false) return@mapNotNull null
-            val score = DISTANCE_WEIGHT * (1 - travel.toDouble() / timeLimit) +
+            // Distance counts in kilometres, not as a share of the time available, so a long
+            // day still favours nearby spots instead of ranking a 40 km trip like a 5 km one.
+            val nearness = (1 - distance / NEAR_KM).coerceAtLeast(0.0)
+            val score = DISTANCE_WEIGHT * nearness +
                 PREFERENCE_WEIGHT * preference + TIME_WEIGHT * (1 - total.toDouble() / timeLimit) +
                 BUDGET_WEIGHT * (if (!spot.feeKnown) 0.0 else 1 - spot.admissionTwd.toDouble() / budget.coerceAtLeast(1))
             spot to score

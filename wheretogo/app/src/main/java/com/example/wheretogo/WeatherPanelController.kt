@@ -109,7 +109,7 @@ class WeatherPanelController(private val activity: Activity) {
     }
 
     private fun format(name: String, weather: HourlyWeather): String {
-        val formatter = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.TAIWAN)
+        val formatter = SimpleDateFormat("HH:mm", Locale.TAIWAN)
         formatter.timeZone = TimeZone.getTimeZone(weather.timeZone)
         val temperature = weather.temperatureC?.let { activity.getString(R.string.weather_temperature, it) }
             ?: activity.getString(R.string.weather_unavailable)

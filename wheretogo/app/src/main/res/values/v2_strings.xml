@@ -25,7 +25,7 @@
     <string name="v2_matching">符合 %1$d 項景點偏好</string>
     <string name="v2_outbound">不含返程時間</string>
     <string name="v2_legacy_return">舊行程原始估算包含返程，編輯後將改用 V2.0 的單向時間。</string>
-    <string name="v2_arrival">抵達 %1$s　離開 %2$s</string>
+    <string name="v2_arrival">%1$s–%2$s</string>
     <string name="v2_warning_time">超出可用時間約 %1$d 分鐘</string>
     <string name="v2_warning_budget">已知及自行估算的費用超過預算 NT$ %1$d／人</string>
     <string name="v2_warning_closed">預計抵達時未開放：%1$s</string>

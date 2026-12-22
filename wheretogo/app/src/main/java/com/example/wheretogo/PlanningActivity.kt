@@ -141,6 +141,7 @@ class PlanningActivity : AppCompatActivity() {
             departureTime = savedInstanceState.getLong("departure_time").takeIf { it >= 0 }
         }
         explicitDepartureTime = savedInstanceState?.getBoolean("departure_explicit") == true
+        if (!explicitDepartureTime && !editingSaved) departureTime = suggestedDepartureTime()
         updateDepartureTime()
         findViewById<View>(R.id.trip_datetime).setOnClickListener { pickDepartureTime() }
         findViewById<View>(R.id.current_location).setOnClickListener {
@@ -182,6 +183,10 @@ class PlanningActivity : AppCompatActivity() {
                 .show()
         }
         findViewById<View>(R.id.retry_saved_trips).setOnClickListener { savedTrips.load(accountId) }
+        findViewById<View>(R.id.saved_trips_start).setOnClickListener {
+            startActivity(Intent(this, PlanningActivity::class.java))
+            finish()
+        }
         if (savedMode) bindTravelNavigation(R.id.my_trips) { id ->
             if (id == R.id.nav_home) returnToHome()
             else if (intent.getBooleanExtra(EXTRA_FROM_PROFILE, false)) finish()
@@ -198,6 +203,12 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<ChipGroup>(R.id.budget_choices).useTwoColumns()
         findViewById<ChipGroup>(R.id.preference_choices).useTwoColumns()
         styleTimeChoices()
+        findViewById<RadioGroup>(R.id.time_choices).setOnCheckedChangeListener { _, _ ->
+            if (!explicitDepartureTime && !editingSaved) {
+                departureTime = suggestedDepartureTime()
+                updateDepartureTime()
+            }
+        }
         findViewById<View>(R.id.optional_toggle).setOnClickListener {
             setOptionalOpen(!findViewById<View>(R.id.optional_panel).isVisible)
         }
@@ -238,7 +249,7 @@ class PlanningActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.conditions_next).setOnClickListener {
             if (!editingSaved && !explicitDepartureTime) {
-                departureTime = System.currentTimeMillis() / 60_000 * 60
+                departureTime = suggestedDepartureTime()
                 updateDepartureTime()
             }
             if (!editingSaved && explicitDepartureTime &&
@@ -260,14 +271,10 @@ class PlanningActivity : AppCompatActivity() {
             hideKeyboard()
             collectConditions(false)?.let { renderSpots(it) }
         }
-        findViewById<RadioGroup>(R.id.spot_mode).setOnCheckedChangeListener { _, checked ->
-            val online = checked == R.id.mode_online
-            findViewById<View>(R.id.online_section).isVisible = online
-            findViewById<View>(R.id.local_section).isVisible = !online
-        }
+        // One search box covers built-in and online spots, so the old mode switch stays hidden.
+        findViewById<RadioGroup>(R.id.spot_mode).check(R.id.mode_recommended)
         findViewById<View>(R.id.online_search).setOnClickListener {
             hideKeyboard()
-            findViewById<RadioGroup>(R.id.spot_mode).check(R.id.mode_online)
             onlineQuery = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
             val conditions = collectConditions(false) ?: return@setOnClickListener
             if (onlineQuery.isBlank()) {
@@ -535,6 +542,31 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.travel_navigation).isVisible = showTravelNavigation
     }
 
+    /**
+     * Leaves now, unless the chosen time span would run past 21:00 today;
+     * then it suggests 09:00 tomorrow so the stops are still open.
+     */
+    private fun suggestedDepartureTime(): Long {
+        val now = System.currentTimeMillis() / 60_000 * 60
+        val minutes = when (findViewById<RadioGroup>(R.id.time_choices).checkedRadioButtonId) {
+            R.id.time_two -> 120
+            R.id.time_day -> 480
+            else -> 240
+        }
+        val day = Calendar.getInstance(TimeZone.getTimeZone("Asia/Taipei")).apply { timeInMillis = now * 1000 }
+        val latestEnd = (day.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 21); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        if (now + minutes * 60L <= latestEnd.timeInMillis / 1000) return now
+        val morning = latestEnd.apply { add(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 9) }
+        return morning.timeInMillis / 1000
+    }
+
+    /** Official opening text often runs the weekdays together; put each weekday on its own line. */
+    private fun readableHours(raw: String): String =
+        raw.replace('：', ':').replace(Regex("(?<![~～、至-])\\s*(?=(週|周)[一二三四五六日]:)"), "\n").trim()
+            .removePrefix("營業時間").trim()
+
     private fun updateDepartureTime() {
         findViewById<MaterialButton>(R.id.trip_datetime).text = departureTime?.let {
             getString(R.string.v2_date, TripClock.format(it))
@@ -718,7 +750,7 @@ class PlanningActivity : AppCompatActivity() {
                 localSpots.none { it.location.name == spot.location.name || it.id.removePrefix("tw:") == sourceId }
             }
         val recommended = PlanningCatalog.recommend(conditions, query, localSpots + online)
-        val results = if (query.isBlank()) recommended else (recommended + localSpots.filter {
+        val results = if (query.isBlank()) recommended else (recommended + (localSpots + online).filter {
             PlanningCatalog.matches(it, query) && PlanningCatalog.distanceKm(conditions.departure, it.location) > .05
         }).distinctBy { it.id }
         val list = findViewById<LinearLayout>(R.id.spot_list)
@@ -955,8 +987,9 @@ class PlanningActivity : AppCompatActivity() {
                         if (spot.address.isNotBlank()) append("\n").append(spot.address)
                         spot.details?.description?.takeIf { it.isNotBlank() }?.let { append("\n").append(it) }
                         arrivals.getOrNull(index - 1)?.let { time ->
-                            append("\n").append(getString(R.string.v2_arrival, TripClock.format(time),
-                                TripClock.format(time + spot.visitMinutes * 60L)))
+                            val start = route.conditions.departureEpochSeconds ?: time
+                            append("\n").append(getString(R.string.v2_arrival, TripClock.clock(time, start),
+                                TripClock.clock(time + spot.visitMinutes * 60L, start)))
                         }
                     }
                 }
@@ -994,8 +1027,9 @@ class PlanningActivity : AppCompatActivity() {
             row.findViewById<View>(R.id.route_stop_details).isVisible = detail
             row.findViewById<TextView>(R.id.route_stop_details).text = buildList {
                 arrivals.getOrNull(index)?.let { time ->
-                    add(getString(R.string.v2_arrival, TripClock.format(time),
-                        TripClock.format(time + stop.visitMinutes * 60L)))
+                    val start = route.conditions.departureEpochSeconds ?: time
+                    add(getString(R.string.v2_arrival, TripClock.clock(time, start),
+                        TripClock.clock(time + stop.visitMinutes * 60L, start)))
                 }
                 add(when {
                     stop.isRest -> getString(R.string.travel_route_rest, stop.visitMinutes)
@@ -1004,7 +1038,7 @@ class PlanningActivity : AppCompatActivity() {
                 })
                 if (stop.address.isNotBlank()) add(stop.address)
                 else if (!stop.feeKnown) add(getString(R.string.online_no_address))
-                if (!stop.isRest) add(stop.details?.hours?.takeIf { it.isNotBlank() }
+                if (!stop.isRest) add(stop.details?.hours?.takeIf { it.isNotBlank() }?.let(::readableHours)
                     ?: getString(R.string.v2_hours_unknown))
             }.joinToString("\n")
             row.findViewById<View>(R.id.route_stop_actions).apply {
@@ -1308,6 +1342,7 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.saved_trips_status).text = status?.let { getString(it) }.orEmpty()
         findViewById<View>(R.id.retry_saved_trips).visibility =
             if (state.message == R.string.error_storage) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.saved_trips_start).isVisible = records?.isEmpty() == true && !state.busy
         findViewById<LinearLayout>(R.id.saved_trips_list).showTripCards(records.orEmpty(), !state.busy) { id ->
             detailId = id
             savedTrips.read(accountId, id)

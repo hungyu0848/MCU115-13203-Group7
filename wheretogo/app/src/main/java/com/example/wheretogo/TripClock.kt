@@ -17,6 +17,12 @@ internal object TripClock {
 
     fun format(epochSeconds: Long): String = formatter().format(Date(epochSeconds * 1000))
 
+    /** "16:21", or "12-23 08:10" when the time falls on another day than [reference]. */
+    fun clock(epochSeconds: Long, reference: Long): String {
+        val full = format(epochSeconds)
+        return if (full.take(10) == format(reference).take(10)) full.drop(11) else full.drop(5)
+    }
+
     fun parse(value: String): Long? {
         if (!value.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"))) return null
         val position = ParsePosition(0)

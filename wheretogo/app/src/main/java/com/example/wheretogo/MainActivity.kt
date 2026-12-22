@@ -31,6 +31,11 @@ class MainActivity : AppCompatActivity() {
     private var shownPage: AuthPage? = null
     private var pendingHomeHeading: View? = null
     private val usage by lazy { PageUsage(this) }
+    private val recentTrips by lazy {
+        ViewModelProvider(this)[SavedTripViewModel::class.java].also { trips ->
+            trips.state.observe(this) { state -> renderRecentTrips(state) }
+        }
+    }
     private val profileResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) model.logout()
     }
@@ -74,6 +79,7 @@ class MainActivity : AppCompatActivity() {
                     setOnClickListener { openProfile() }
                 }
                 findViewById<View>(R.id.shortcut_trips).setOnClickListener { openTrips() }
+                recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
                 findViewById<MaterialButton>(R.id.start_planning).setOnClickListener {
                     ProjectRecords.usage(this, "start_planning")
                     startActivity(Intent(this, PlanningActivity::class.java))
@@ -110,6 +116,15 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         usage.resume()
+        if (shownPage == AuthPage.SESSION) recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
+    }
+
+    /** Shows the latest saved trips under the "我的行程" row; nothing when there are none. */
+    private fun renderRecentTrips(state: SavedTripViewModel.State) {
+        val list = findViewById<android.widget.LinearLayout>(R.id.home_recent_trips) ?: return
+        val records = state.records.orEmpty().take(2)
+        list.visibility = if (records.isEmpty()) View.GONE else View.VISIBLE
+        list.showTripCards(records, !state.busy) { id -> openTrips(id) }
     }
 
     override fun onPause() {
