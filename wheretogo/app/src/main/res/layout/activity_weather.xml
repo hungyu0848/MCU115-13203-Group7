@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/weather_page" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="@dimen/travel_space_small" android:paddingEnd="@dimen/travel_page_gutter" android:paddingTop="@dimen/travel_space_small">
+        <com.google.android.material.button.MaterialButton android:id="@+id/weather_back" style="@style/Widget.WhereToGo.Button.Icon"
+            android:layout_width="@dimen/travel_touch_target" android:layout_height="@dimen/travel_touch_target"
+            android:contentDescription="@string/back_home" app:icon="@drawable/ic_chevron_start" app:iconTint="@color/travel_text" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="@dimen/travel_space_xsmall" android:accessibilityHeading="true"
+            android:text="@string/weather_query_title" android:textAppearance="@style/TextAppearance.WhereToGo.Title" />
+    </LinearLayout>
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:paddingStart="@dimen/travel_page_gutter" android:paddingEnd="@dimen/travel_page_gutter"
+            android:paddingTop="@dimen/travel_space_medium" android:paddingBottom="@dimen/travel_space_large">
+            <com.google.android.material.textfield.TextInputLayout style="@style/Widget.WhereToGo.Field"
+                android:layout_width="match_parent" android:layout_height="wrap_content" app:hintEnabled="false"
+                app:startIconDrawable="@drawable/ic_search">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/weather_query"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="@string/weather_query_hint" android:inputType="text" android:imeOptions="actionSearch"
+                    android:importantForAutofill="no" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <TextView android:id="@+id/weather_search_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/travel_space_small" android:visibility="gone" android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+            <LinearLayout android:id="@+id/weather_places" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            <LinearLayout android:id="@+id/weather_result" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/travel_space_large" android:orientation="vertical">
+                <TextView android:id="@+id/weather_place" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:accessibilityHeading="true" android:textAppearance="@style/TextAppearance.WhereToGo.Section" />
+                <ProgressBar android:id="@+id/weather_progress" android:layout_width="@dimen/travel_progress_size" android:layout_height="@dimen/travel_progress_size"
+                    android:layout_marginTop="@dimen/travel_space_medium" android:visibility="gone" />
+                <TextView android:id="@+id/weather_failed" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/travel_space_medium" android:visibility="gone" android:accessibilityLiveRegion="polite"
+                    android:text="@string/weather_query_failed" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/weather_retry" style="@style/Widget.WhereToGo.Button.Outlined"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small"
+                    android:visibility="gone" android:text="@string/weather_load" />
+                <LinearLayout android:id="@+id/weather_days" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

@@ -2,7 +2,7 @@
 <resources>
     <string name="travel_home">首頁</string>
     <string name="travel_recent">最近行程</string>
-    <string name="travel_trip_card">%1$s\n%2$s\n出發地　%3$s\n約 %4$d 分鐘 · %5$d 站</string>
+    <string name="travel_trip_card">%1$s\n%2$s\n出發地　%3$s\n約 %4$s · %5$d 站</string>
     <string name="travel_date_missing">未記錄出發時間</string>
     <string name="travel_optional_open">展開選填條件</string>
     <string name="travel_optional_close">收合選填條件</string>

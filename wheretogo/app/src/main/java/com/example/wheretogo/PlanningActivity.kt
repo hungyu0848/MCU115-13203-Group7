@@ -113,6 +113,12 @@ class PlanningActivity : AppCompatActivity() {
         R.id.pref_outdoors to PlacePreference.OUTDOORS
     )
 
+    private val preferenceNames = mapOf(
+        R.id.pref_nature to R.string.pref_nature, R.id.pref_history to R.string.pref_history,
+        R.id.pref_food to R.string.pref_food, R.id.pref_photo to R.string.pref_photo,
+        R.id.pref_outdoors to R.string.pref_outdoors
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         accountId = savedInstanceState?.getLong("draft_account") ?: SavedTripViewModel.activeAccountId(this)
@@ -659,8 +665,10 @@ class PlanningActivity : AppCompatActivity() {
         field.apply {
             imeHintLocales = LocaleList(Locale.TAIWAN, Locale.getDefault())
             doAfterTextChanged {
-                handler.removeCallbacks(searchRefresh)
-                handler.postDelayed(searchRefresh, 350)
+                // Inside apply, a bare "handler" is the field's own, null until it is attached.
+                val screen = this@PlanningActivity
+                screen.handler.removeCallbacks(searchRefresh)
+                screen.handler.postDelayed(searchRefresh, 350)
             }
             setOnEditorActionListener { _, action, event ->
                 // Look the buttons up on the screen, not inside this text field.
@@ -728,7 +736,7 @@ class PlanningActivity : AppCompatActivity() {
         setBackLabel(R.string.back_conditions)
         findViewById<TextView>(R.id.conditions_summary).text = buildString {
             append(getString(R.string.conditions_summary,
-                conditions.departure.name, conditions.availableTime.minutes, conditions.budgetTwd))
+                conditions.departure.name, duration(conditions.availableTime.minutes.toLong()), conditions.budgetTwd))
             conditions.transportCostTwd?.let { append("\n").append(getString(R.string.transport_cost_reserved, it)) }
         }
         renderSpots(conditions)
@@ -817,27 +825,20 @@ class PlanningActivity : AppCompatActivity() {
         }
         val distance = PlanningCatalog.distanceKm(conditions.departure, spot.location)
         val address = spot.address.ifBlank { getString(R.string.online_no_address) }
-        val fee = if (!spot.feeKnown || online) getString(R.string.spot_fee_unknown)
+        val fee = if (!spot.feeKnown) getString(R.string.spot_fee_unknown)
             else getString(R.string.spot_fee, spot.admissionTwd)
         card.findViewById<TextView>(R.id.spot_summary).text =
-            getString(R.string.spot_summary, address, distance, spot.visitMinutes, fee)
+            listOf(address, preferenceIds.filterValues { it in spot.preferences }.keys
+                .joinToString("・") { getString(preferenceNames.getValue(it)) },
+                getString(R.string.spot_summary, distance, spot.visitMinutes, fee))
+                .filter { it.isNotBlank() }.joinToString("\n")
 
         val details = card.findViewById<TextView>(R.id.spot_details)
         details.text = buildString {
             spot.details?.let {
-                val setting = when (it.setting) {
-                    "INDOOR" -> R.string.v2_indoor
-                    "OUTDOOR" -> R.string.v2_outdoor
-                    else -> R.string.v2_setting_unknown
-                }
-                append(getString(R.string.v2_spot_metadata, it.description,
-                    it.hours.ifBlank { getString(R.string.v2_hours_unknown) }, getString(setting), it.updated))
-                append("\n").append(getString(if (it.estimatedStay) R.string.v2_stay_estimated else R.string.v2_stay_official))
-            }
-            val matching = spot.preferences.count { it in conditions.preferences }
-            if (matching > 0) {
-                if (isNotEmpty()) appendLine()
-                append(getString(R.string.v2_matching, matching))
+                val hours = it.hours.takeIf { text -> text.isNotBlank() }?.let(::readableHours)
+                    ?: getString(R.string.v2_hours_unknown)
+                append(listOf(it.description, hours).filter { text -> text.isNotBlank() }.joinToString("\n"))
             }
         }
         details.isVisible = details.text.isNotBlank()
@@ -915,7 +916,7 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.route_panel).visibility = View.VISIBLE
         findViewById<View>(R.id.saved_trips_panel).visibility = View.GONE
         setBackLabel(if (savedMode) R.string.back_my_trips else R.string.back_spots)
-        findViewById<TextView>(R.id.route_title).text = titleOverride.ifBlank { getString(R.string.v2_name_default) }
+        findViewById<TextView>(R.id.route_title).text = effectiveTitle()
         val canEdit = !savedMode || editingSaved
         val detail = routeDetail || !canEdit
         renderPlanningChrome(if (canEdit && !detail) 3 else null, showSave = canEdit && detail, showEdit = !canEdit,
@@ -923,9 +924,9 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.route_map_group).isVisible = !detail || !canEdit
         findViewById<View>(R.id.route_detail_top).isVisible = detail
         findViewById<View>(R.id.route_detail_bottom).isVisible = detail
-        findViewById<TextView>(R.id.route_title).isVisible = detail || titleOverride.isNotBlank()
+        findViewById<TextView>(R.id.route_title).isVisible = true
         findViewById<TextView>(R.id.route_subtitle).text = if (detail)
-            getString(R.string.route_detail_subtitle, route.stops.size, route.totalMinutes)
+            getString(R.string.route_detail_subtitle, route.stops.size, duration(route.totalMinutes))
             else getString(R.string.route_subtitle, route.stops.count { !it.isRest })
         findViewById<View>(R.id.delete_trip).visibility = if (savedMode && !editingSaved) View.VISIBLE else View.GONE
         findViewById<View>(R.id.rename_trip).visibility = if (canEdit) View.VISIBLE else View.GONE
@@ -933,9 +934,9 @@ class PlanningActivity : AppCompatActivity() {
         savedTrips.state.value?.let { renderRouteSaveState(it) }
         renderRestArea(route, detail)
         findViewById<TextView>(R.id.route_summary).text =
-            getString(R.string.travel_route_overview, route.stops.size, route.totalMinutes)
+            getString(R.string.travel_route_overview, route.stops.size, duration(route.totalMinutes))
         findViewById<TextView>(R.id.route_overview_details).text = buildString {
-            append(getString(R.string.travel_route_duration, route.travelMinutes, route.visitMinutes))
+            append(getString(R.string.travel_route_duration, duration(route.travelMinutes), duration(route.visitMinutes)))
             append("\n").append(getString(R.string.travel_route_known_admission, route.admissionTwd))
             route.conditions.transportCostTwd?.let {
                 append("\n").append(getString(R.string.transport_cost_reserved, it))
@@ -961,12 +962,17 @@ class PlanningActivity : AppCompatActivity() {
             if (!legacyEstimate) {
                 val time = route.totalMinutes - route.conditions.availableTime.minutes
                 val cost = route.knownCostTwd - route.conditions.budgetTwd
-                if (time > 0) add(getString(R.string.v2_warning_time, time))
+                if (time > 0) add(getString(R.string.v2_warning_time, duration(time)))
                 if (cost > 0) add(getString(R.string.v2_warning_budget, cost))
             }
             route.stops.forEachIndexed { index, stop ->
-                if (TripClock.isOpen(stop, arrivals.getOrNull(index)) == false) {
-                    add(getString(R.string.v2_warning_closed, stop.location.name))
+                when (val visit = TripClock.visit(stop, arrivals.getOrNull(index))) {
+                    null -> Unit
+                    TripClock.Visit.Closed -> add(getString(R.string.v2_warning_closed, stop.location.name))
+                    is TripClock.Visit.OpensLater -> add(getString(R.string.v2_warning_opens_later,
+                        stop.location.name, visit.minute / 60, visit.minute % 60))
+                    is TripClock.Visit.ClosesEarly -> add(getString(R.string.v2_warning_closes_early,
+                        stop.location.name, visit.minute / 60, visit.minute % 60))
                 }
             }
         }.joinToString("\n")
@@ -1099,7 +1105,7 @@ class PlanningActivity : AppCompatActivity() {
         controls.visibility = if (!detail && (added != null || proposed != null)) View.VISIBLE else View.GONE
         if (controls.visibility == View.GONE) return
         findViewById<TextView>(R.id.rest_hint).text = if (suggestion != null && proposed != null) {
-            getString(R.string.rest_suggestion, proposed.location.name, proposed.visitMinutes, suggestion.totalMinutes)
+            getString(R.string.rest_suggestion, proposed.location.name, proposed.visitMinutes, duration(suggestion.totalMinutes))
         } else getString(R.string.rest_included, requireNotNull(added).location.name)
         findViewById<MaterialButton>(R.id.rest_toggle).apply {
             visibility = if (canEdit) View.VISIBLE else View.GONE
@@ -1119,7 +1125,9 @@ class PlanningActivity : AppCompatActivity() {
         } else method
     }
 
-    private fun effectiveTitle(): String = titleOverride.ifBlank { getString(R.string.v2_name_default) }
+    private fun effectiveTitle(): String = titleOverride.ifBlank {
+        currentRoute?.let { TripTitle.suggest(it.stops, it.conditions.availableTime) } ?: getString(R.string.v2_name_default)
+    }
 
     private fun previewTripText(stored: TripRoute) {
         val route = if (legacyEstimate) resolved(RoutePlanner.inOrder(stored.conditions, stored.stops)) ?: return
@@ -1132,7 +1140,7 @@ class PlanningActivity : AppCompatActivity() {
             route.stops.forEachIndexed { index, spot ->
                 add(getString(R.string.v2_pass, index + 1, spot.location.name, spot.visitMinutes))
             }
-            add(getString(R.string.v2_share_minutes, route.totalMinutes))
+            add(getString(R.string.v2_share_minutes, duration(route.totalMinutes)))
             add(getString(R.string.v2_share_budget, route.conditions.budgetTwd))
             add(getString(R.string.v2_total_cost, route.knownCostTwd))
         }.joinToString("\n")
@@ -1255,16 +1263,22 @@ class PlanningActivity : AppCompatActivity() {
         dirty = false
         savedInDraft = false
         savedTrips.resetSave()
-        val conditions = route.conditions
-        setDeparture(conditions.departure)
-        departureTime = conditions.departureEpochSeconds
-        explicitDepartureTime = departureTime != null
-        updateDepartureTime()
-        findViewById<RadioGroup>(R.id.time_choices).check(when (conditions.availableTime) {
+        setDeparture(route.conditions.departure)
+        findViewById<RadioGroup>(R.id.time_choices).check(when (route.conditions.availableTime) {
             AvailableTime.TWO_HOURS -> R.id.time_two
             AvailableTime.HALF_DAY -> R.id.time_half
             AvailableTime.ONE_DAY -> R.id.time_day
         })
+        // Reusing an old trip: a departure that has passed moves to the next sensible time.
+        val past = route.conditions.departureEpochSeconds?.let { it < System.currentTimeMillis() / 60_000 * 60 } == true
+        val conditions = if (past) route.conditions.copy(departureEpochSeconds = suggestedDepartureTime()) else route.conditions
+        if (past) {
+            markDirty()
+            Toast.makeText(this, R.string.v2_date_moved, Toast.LENGTH_LONG).show()
+        }
+        departureTime = conditions.departureEpochSeconds
+        explicitDepartureTime = departureTime != null
+        updateDepartureTime()
         findViewById<ChipGroup>(R.id.budget_choices).check(R.id.budget_custom)
         findViewById<TextInputEditText>(R.id.custom_budget).setText(conditions.budgetTwd.toString())
         findViewById<TextInputEditText>(R.id.transport_cost).setText(conditions.transportCostTwd?.toString().orEmpty())

@@ -33,16 +33,20 @@ sealed class RouteResult {
 }
 
 object RoutePlanner {
-    /** Deterministic nearest-neighbour order; not a claim of the shortest road route. */
+    /** Nearest-neighbour order that visits places already open first; not a claim of the shortest road route. */
     fun arrange(conditions: TripConditions, selected: List<LocalAttraction>): RouteResult {
         if (selected.isEmpty()) return RouteResult.NoSelection
         require(selected.map { it.id }.distinct().size == selected.size) { "Duplicate stop IDs" }
         val remaining = selected.toMutableList()
         val ordered = mutableListOf<LocalAttraction>()
         var current = conditions.departure
+        var clock = conditions.departureEpochSeconds
         while (remaining.isNotEmpty()) {
-            val next = remaining.asSequence().map { it to PlanningCatalog.distanceKm(current, it.location) }
-                .minWith(compareBy<Pair<LocalAttraction, Double>> { it.second }.thenBy { it.first.id }).first
+            val (next, km) = remaining.asSequence().map { it to PlanningCatalog.distanceKm(current, it.location) }
+                .minWith(compareBy<Pair<LocalAttraction, Double>> { (spot, distance) ->
+                    TripClock.isOpen(spot, clock?.plus(TravelEstimate.minutes(distance) * 60)) == false
+                }.thenBy { it.second }.thenBy { it.first.id })
+            clock = clock?.plus((TravelEstimate.minutes(km) + next.visitMinutes) * 60)
             ordered.add(next)
             remaining.remove(next)
             current = next.location

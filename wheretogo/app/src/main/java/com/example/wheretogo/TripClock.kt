@@ -30,8 +30,37 @@ internal object TripClock {
         return (parsed.time / 1000).takeIf { position.index == value.length && it in 0L..253402271999L }
     }
 
+    /** Reviewed windows when the catalogue has them, otherwise what the official text clearly says. */
+    private fun windows(spot: LocalAttraction): List<OpeningWindow> =
+        spot.details?.let { it.windows.ifEmpty { OpeningHours.parse(it.hours) } }.orEmpty()
+
+    sealed class Visit {
+        object Closed : Visit()
+        data class OpensLater(val minute: Int) : Visit()
+        data class ClosesEarly(val minute: Int) : Visit()
+    }
+
+    /** What is wrong with arriving at [arrival], or null when it fits or the hours are unknown. */
+    fun visit(spot: LocalAttraction, arrival: Long?): Visit? {
+        val open = isOpen(spot, arrival) ?: return null
+        requireNotNull(arrival)
+        val date = Calendar.getInstance(zone).apply { timeInMillis = arrival * 1000 }
+        val today = 1 shl (date.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        val minute = date.get(Calendar.HOUR_OF_DAY) * 60 + date.get(Calendar.MINUTE)
+        if (!open) return windows(spot).filter { it.days and today != 0 && it.start > minute }
+            .minOfOrNull { it.start }?.let(Visit::OpensLater) ?: Visit.Closed
+        val leaving = arrival + spot.visitMinutes * 60L
+        if (spot.visitMinutes == 0 || isOpen(spot, leaving - 60) != false) return null
+        return windows(spot).filter { it.start <= it.end && it.days and today != 0 && minute in it.start until it.end }
+            .maxOfOrNull { it.end }?.let(Visit::ClosesEarly)
+    }
+
+    /** False only when the known hours leave no open moment between [from] and [to]. */
+    fun opensDuring(spot: LocalAttraction, from: Long, to: Long): Boolean =
+        windows(spot).isEmpty() || (from..maxOf(from, to) step 15 * 60L).any { isOpen(spot, it) == true }
+
     fun isOpen(spot: LocalAttraction, epochSeconds: Long?): Boolean? {
-        val windows = spot.details?.windows.orEmpty()
+        val windows = windows(spot)
         if (windows.isEmpty() || epochSeconds == null) return null
         val date = Calendar.getInstance(zone).apply { timeInMillis = epochSeconds * 1000 }
         val day = (date.get(Calendar.DAY_OF_WEEK) + 5) % 7

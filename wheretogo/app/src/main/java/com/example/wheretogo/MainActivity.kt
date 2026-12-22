@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
                     setOnClickListener { openProfile() }
                 }
                 findViewById<View>(R.id.shortcut_trips).setOnClickListener { openTrips() }
+                findViewById<View>(R.id.shortcut_weather).setOnClickListener { openWeather() }
                 recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
                 findViewById<MaterialButton>(R.id.start_planning).setOnClickListener {
                     ProjectRecords.usage(this, "start_planning")
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity() {
         if (state.page == AuthPage.SESSION) {
             findViewById<View>(R.id.header_profile).isEnabled = !state.busy
             findViewById<View>(R.id.shortcut_trips).isEnabled = !state.busy
+            findViewById<View>(R.id.shortcut_weather).isEnabled = !state.busy
             findViewById<View>(R.id.start_planning).isEnabled = !state.busy
             findViewById<View>(R.id.my_trips).isEnabled = !state.busy
             findViewById<View>(R.id.open_profile).isEnabled = !state.busy
@@ -119,10 +121,10 @@ class MainActivity : AppCompatActivity() {
         if (shownPage == AuthPage.SESSION) recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
     }
 
-    /** Shows the latest saved trips under the "我的行程" row; nothing when there are none. */
+    /** Shows the latest saved trip under the "我的行程" row; nothing when there are none. */
     private fun renderRecentTrips(state: SavedTripViewModel.State) {
         val list = findViewById<android.widget.LinearLayout>(R.id.home_recent_trips) ?: return
-        val records = state.records.orEmpty().take(2)
+        val records = state.records.orEmpty().take(1)
         list.visibility = if (records.isEmpty()) View.GONE else View.VISIBLE
         list.showTripCards(records, !state.busy) { id -> openTrips(id) }
     }
@@ -160,6 +162,16 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Opens the weather page on the latest saved trip's first stop when there is one. */
+    private fun openWeather() {
+        val target = recentTrips.state.value?.records?.firstOrNull()?.snapshot?.stops?.firstOrNull { !it.isRest }?.location
+        val intent = Intent(this, WeatherActivity::class.java)
+        if (target != null) intent.putExtra(WeatherActivity.EXTRA_NAME, target.name)
+            .putExtra(WeatherActivity.EXTRA_LATITUDE, target.latitude)
+            .putExtra(WeatherActivity.EXTRA_LONGITUDE, target.longitude)
+        startActivity(intent)
     }
 
     private fun openTrips(tripId: Long = 0) {

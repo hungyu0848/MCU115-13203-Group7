@@ -49,7 +49,7 @@
     <string name="spot_search">搜尋離線景點</string>
     <string name="spots_empty">沒有符合目前條件的景點。試試其他偏好、較長時間或清除關鍵字。</string>
     <string name="selected_count">已選 %1$d 個景點</string>
-    <string name="conditions_summary">%1$s 出發 · %2$d 分鐘 · 每人 NT$ %3$d 以內</string>
+    <string name="conditions_summary">%1$s 出發 · %2$s · 每人 NT$ %3$d 以內</string>
     <string name="online_search">搜尋北部景點</string>
     <string name="online_keyword_required">請輸入景點名稱或地區。</string>
     <string name="online_loading">正在載入北部景點…</string>
@@ -63,9 +63,9 @@
     <string name="estimate_note">景點依直線距離 × 1.5、平均 45 km/h 分別試算往返時間。預算涵蓋已知入場費和你填寫的交通預留額。多點行程的全程時間與費用會在安排順序時重新檢查。</string>
     <string name="source_link">查看官方資訊</string>
     <string name="browser_unavailable">找不到可開啟網頁的應用程式。</string>
-    <string name="spot_summary">%1$s\n直線 %2$.1f km · 停留 %3$d 分 · %4$s</string>
+    <string name="spot_summary">距離約 %1$.1f km · 停留 %2$d 分 · %3$s</string>
     <string name="spot_fee">NT$ %1$d</string>
-    <string name="spot_fee_unknown">入場費未確認</string>
+    <string name="spot_fee_unknown">入場費未知</string>
     <string name="spot_more">詳情</string>
     <string name="spot_less">收起</string>
     <string name="spot_more_for">查看%1$s的詳情</string>
@@ -84,4 +84,7 @@
     <string name="online_included">另含北部線上景點 %1$d 筆。</string>
     <string name="online_offline_fallback">目前無法連線，先以內建景點推薦。</string>
     <string name="place_searching">搜尋中…</string>
+    <string name="duration_minutes">%1$d 分鐘</string>
+    <string name="duration_hours">%1$d 小時</string>
+    <string name="duration_hours_minutes">%1$d 小時 %2$d 分</string>
 </resources>

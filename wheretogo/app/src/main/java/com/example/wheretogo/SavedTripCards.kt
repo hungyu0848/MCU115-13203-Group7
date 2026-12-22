@@ -14,14 +14,15 @@ internal fun LinearLayout.showTripCards(
         val title = trip.title.ifBlank { context.getString(R.string.v2_name_default) }
         val date = trip.conditions.departureEpochSeconds?.let(TripClock::format)
             ?: context.getString(R.string.travel_date_missing)
+        val total = context.duration(trip.estimate.travelMinutes + trip.estimate.visitMinutes)
         val row = inflater.inflate(R.layout.item_saved_trip, this, false)
         row.findViewById<TextView>(R.id.trip_card_title).text = title
         row.findViewById<TextView>(R.id.trip_card_place).text =
             context.getString(R.string.trip_card_place, trip.conditions.departure.name, date)
         row.findViewById<TextView>(R.id.trip_card_count).text =
-            context.getString(R.string.trip_card_count, trip.stops.size, trip.estimate.travelMinutes + trip.estimate.visitMinutes)
+            context.getString(R.string.trip_card_count, trip.stops.size, total)
         row.contentDescription = context.getString(R.string.travel_trip_card, title, date, trip.conditions.departure.name,
-            trip.estimate.travelMinutes + trip.estimate.visitMinutes, trip.stops.size)
+            total, trip.stops.size)
         row.isEnabled = enabled
         row.setOnClickListener { openTrip(record.id) }
         addView(row)

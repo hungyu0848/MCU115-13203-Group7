@@ -116,30 +116,12 @@ class WeatherPanelController(private val activity: Activity) {
         val probability = weather.precipitationProbability?.let { activity.getString(R.string.weather_probability, it) }
             ?: activity.getString(R.string.weather_unavailable)
         val base = activity.getString(R.string.weather_row, name, formatter.format(Date(weather.timeEpochSeconds * 1000)),
-            activity.getString(conditionLabel(weather.condition)), temperature, probability)
+            activity.getString(weather.condition.label()), temperature, probability)
         val wind = weather.windKmh?.let { activity.getString(R.string.weather_wind, it) }
             ?: activity.getString(R.string.weather_unavailable)
         return base + "\n" + activity.getString(R.string.weather_wind_label, wind) +
             if ((weather.precipitationProbability ?: 0) >= 60) "\n" + activity.getString(R.string.weather_rain_reminder)
             else ""
-    }
-
-    private fun conditionLabel(condition: WeatherCondition): Int = when (condition) {
-        WeatherCondition.CLEAR, WeatherCondition.MAINLY_CLEAR -> R.string.weather_clear
-        WeatherCondition.PARTLY_CLOUDY, WeatherCondition.OVERCAST -> R.string.weather_cloudy
-        WeatherCondition.FOG, WeatherCondition.RIME_FOG -> R.string.weather_fog
-        WeatherCondition.LIGHT_DRIZZLE, WeatherCondition.MODERATE_DRIZZLE, WeatherCondition.DENSE_DRIZZLE -> R.string.weather_drizzle
-        WeatherCondition.LIGHT_FREEZING_DRIZZLE, WeatherCondition.DENSE_FREEZING_DRIZZLE,
-        WeatherCondition.LIGHT_FREEZING_RAIN, WeatherCondition.HEAVY_FREEZING_RAIN -> R.string.weather_freezing
-        WeatherCondition.LIGHT_RAIN, WeatherCondition.MODERATE_RAIN, WeatherCondition.HEAVY_RAIN -> R.string.weather_rain
-        WeatherCondition.LIGHT_SNOW, WeatherCondition.MODERATE_SNOW, WeatherCondition.HEAVY_SNOW,
-        WeatherCondition.SNOW_GRAINS -> R.string.weather_snow
-        WeatherCondition.LIGHT_RAIN_SHOWERS, WeatherCondition.MODERATE_RAIN_SHOWERS,
-        WeatherCondition.HEAVY_RAIN_SHOWERS -> R.string.weather_showers
-        WeatherCondition.LIGHT_SNOW_SHOWERS, WeatherCondition.HEAVY_SNOW_SHOWERS -> R.string.weather_snow_showers
-        WeatherCondition.THUNDERSTORM, WeatherCondition.HEAVY_THUNDERSTORM -> R.string.weather_thunder
-        WeatherCondition.THUNDERSTORM_LIGHT_HAIL, WeatherCondition.THUNDERSTORM_HEAVY_HAIL -> R.string.weather_hail
-        WeatherCondition.UNKNOWN -> R.string.weather_unknown
     }
 
     fun cancel() {
@@ -154,4 +136,22 @@ class WeatherPanelController(private val activity: Activity) {
     }
 
     fun close() { cancel(); executor.shutdownNow() }
+}
+
+internal fun WeatherCondition.label(): Int = when (this) {
+    WeatherCondition.CLEAR, WeatherCondition.MAINLY_CLEAR -> R.string.weather_clear
+    WeatherCondition.PARTLY_CLOUDY, WeatherCondition.OVERCAST -> R.string.weather_cloudy
+    WeatherCondition.FOG, WeatherCondition.RIME_FOG -> R.string.weather_fog
+    WeatherCondition.LIGHT_DRIZZLE, WeatherCondition.MODERATE_DRIZZLE, WeatherCondition.DENSE_DRIZZLE -> R.string.weather_drizzle
+    WeatherCondition.LIGHT_FREEZING_DRIZZLE, WeatherCondition.DENSE_FREEZING_DRIZZLE,
+    WeatherCondition.LIGHT_FREEZING_RAIN, WeatherCondition.HEAVY_FREEZING_RAIN -> R.string.weather_freezing
+    WeatherCondition.LIGHT_RAIN, WeatherCondition.MODERATE_RAIN, WeatherCondition.HEAVY_RAIN -> R.string.weather_rain
+    WeatherCondition.LIGHT_SNOW, WeatherCondition.MODERATE_SNOW, WeatherCondition.HEAVY_SNOW,
+    WeatherCondition.SNOW_GRAINS -> R.string.weather_snow
+    WeatherCondition.LIGHT_RAIN_SHOWERS, WeatherCondition.MODERATE_RAIN_SHOWERS,
+    WeatherCondition.HEAVY_RAIN_SHOWERS -> R.string.weather_showers
+    WeatherCondition.LIGHT_SNOW_SHOWERS, WeatherCondition.HEAVY_SNOW_SHOWERS -> R.string.weather_snow_showers
+    WeatherCondition.THUNDERSTORM, WeatherCondition.HEAVY_THUNDERSTORM -> R.string.weather_thunder
+    WeatherCondition.THUNDERSTORM_LIGHT_HAIL, WeatherCondition.THUNDERSTORM_HEAVY_HAIL -> R.string.weather_hail
+    WeatherCondition.UNKNOWN -> R.string.weather_unknown
 }

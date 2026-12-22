@@ -91,7 +91,9 @@ class SprintFlowTest {
             await(trips, "saved trip row") { it.findViewById<LinearLayout>(R.id.saved_trips_list).childCount == 1 }
             trips.onActivity { assertTrue(it.findViewById<View>(R.id.my_trips).isSelected) }
             trips.onActivity { it.findViewById<LinearLayout>(R.id.saved_trips_list).getChildAt(0).performClick() }
-            await(trips, "saved details from the provider") { it.hasText(R.id.route_title, R.string.v2_name_default) }
+            await(trips, "saved details from the provider") { 
+                it.findViewById<TextView>(R.id.route_title).text.toString() ==
+                    TripTitle.suggest(listOf(spot), AvailableTime.HALF_DAY) }
             trips.recreate()
             await(trips, "restored detail and rest stop") {
                 it.visible(R.id.route_panel) &&

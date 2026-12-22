@@ -17,6 +17,7 @@
         android:theme="@style/Theme.WhereToGo">
         <activity android:name=".PlanningActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.WhereToGo.Planning" />
         <activity android:name=".ProfileActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.WhereToGo.Planning" />
+        <activity android:name=".WeatherActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.WhereToGo.Planning" />
         <service android:name=".FeedbackService" android:exported="false" />
         <provider android:name=".SavedTripProvider" android:authorities="${applicationId}.saved-trips" android:exported="false" />
         <activity

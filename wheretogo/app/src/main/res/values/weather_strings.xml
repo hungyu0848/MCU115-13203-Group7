@@ -27,4 +27,16 @@
     <string name="weather_thunder">雷雨</string>
     <string name="weather_hail">雷雨伴隨冰雹</string>
     <string name="weather_attribution">天氣資料：https://open-meteo.com/\n授權：https://creativecommons.org/licenses/by/4.0/\n天氣代碼已轉譯並合併顯示。</string>
+    <string name="weather_query_title">天氣查詢</string>
+    <string name="weather_query_hint">輸入想去的地方</string>
+    <string name="weather_pick_place">輸入地點，看看未來三天適不適合出門。</string>
+    <string name="weather_query_failed">目前無法取得天氣，請確認網路後再試。</string>
+    <string name="weather_today">今天</string>
+    <string name="weather_tomorrow">明天</string>
+    <string name="weather_day_after">後天</string>
+    <string name="weather_day_title">%1$s・%2$s</string>
+    <string name="weather_rain_day">很可能下雨，騎車記得帶雨衣。</string>
+    <string name="weather_hour">%1$02d:00</string>
+    <string name="weather_degrees">%1$.0f°C</string>
+    <string name="weather_hour_values">%1$s・降雨 %2$s</string>
 </resources>

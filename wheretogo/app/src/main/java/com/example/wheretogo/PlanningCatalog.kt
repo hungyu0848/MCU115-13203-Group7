@@ -89,7 +89,9 @@ object PlanningCatalog {
                 spot.preferences.count { it in conditions.preferences }.toDouble() / conditions.preferences.size
             if (distance <= .05 || budget < 0 || (spot.feeKnown && spot.admissionTwd > budget) ||
                 total > timeLimit || preference == 0.0 ||
-                TripClock.isOpen(spot, conditions.departureEpochSeconds?.plus(travel * 60)) == false) return@mapNotNull null
+                conditions.departureEpochSeconds?.let { leaving ->
+                    TripClock.opensDuring(spot, leaving + travel * 60, leaving + (timeLimit - spot.visitMinutes) * 60L)
+                } == false) return@mapNotNull null
             // Distance counts in kilometres, not as a share of the time available, so a long
             // day still favours nearby spots instead of ranking a 40 km trip like a 5 km one.
             val nearness = (1 - distance / NEAR_KM).coerceAtLeast(0.0)

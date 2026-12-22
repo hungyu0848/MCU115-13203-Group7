@@ -3,8 +3,8 @@
     <string name="travel_next_destination">下一站 · %1$s</string>
     <string name="travel_route_order">景點順序</string>
     <string name="travel_route_map_heading">路線地圖（直線示意）</string>
-    <string name="travel_route_overview">%1$d 站 · 約 %2$d 分鐘</string>
-    <string name="travel_route_duration">交通約 %1$d 分鐘 · 停留 %2$d 分鐘</string>
+    <string name="travel_route_overview">%1$d 站 · 約 %2$s</string>
+    <string name="travel_route_duration">交通約 %1$s · 停留 %2$s</string>
     <string name="travel_route_known_admission">已知入場 NT$ %1$d／人</string>
     <string name="travel_route_departure">出發地 · %1$s</string>
     <string name="travel_route_stop_title">%1$d. %2$s</string>
