@@ -14,6 +14,7 @@
         <item name="colorSurfaceContainerHigh">@color/travel_surface</item>
         <item name="colorOnSurface">@color/travel_text</item>
         <item name="colorOnSurfaceVariant">@color/travel_secondary_text</item>
+        <item name="colorError">@color/travel_error</item>
         <item name="colorOutline">@color/travel_control_outline</item>
         <item name="colorOutlineVariant">@color/travel_outline</item>
         <item name="android:windowBackground">@color/travel_background</item>

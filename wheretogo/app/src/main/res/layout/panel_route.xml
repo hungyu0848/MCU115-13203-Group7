@@ -88,6 +88,6 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/rename_trip" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minWidth="0dp" android:text="@string/v2_rename" />
         <com.google.android.material.button.MaterialButton android:id="@+id/share_trip" style="@style/Widget.WhereToGo.Button.Text" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minWidth="0dp" android:text="@string/v2_share" />
     </LinearLayout>
-    <com.google.android.material.button.MaterialButton android:id="@+id/delete_trip" style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target" android:text="@string/delete_trip" android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/delete_trip" style="@style/Widget.WhereToGo.Button.Text" android:textColor="@color/travel_secondary_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/travel_primary_target" android:text="@string/delete_trip" android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

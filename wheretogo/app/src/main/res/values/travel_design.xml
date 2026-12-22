@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Widget.WhereToGo.Button" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/travel_action_background</item>
         <item name="android:minHeight">@dimen/travel_primary_target</item>
         <item name="cornerRadius">@dimen/travel_component_radius</item>
     </style>

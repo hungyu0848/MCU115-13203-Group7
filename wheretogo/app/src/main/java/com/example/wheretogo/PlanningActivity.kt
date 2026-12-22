@@ -947,6 +947,7 @@ class PlanningActivity : AppCompatActivity() {
         val favorite = kept?.any { it.id == spot.id } == true
         button.isEnabled = isGuest || kept != null
         button.setIconResource(if (favorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border)
+        button.setIconTintResource(if (favorite) R.color.travel_accent else R.color.travel_secondary_text)
         button.contentDescription = getString(
             if (favorite) R.string.favorite_remove_for else R.string.favorite_add_for, spot.location.name)
         button.setOnClickListener {
