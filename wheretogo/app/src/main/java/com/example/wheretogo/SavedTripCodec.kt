@@ -39,19 +39,7 @@ object SavedTripCodec {
             }
         })
         root.add("stops", JsonArray().apply {
-            snapshot.stops.forEach { stop -> add(JsonObject().apply {
-                addProperty("id", stop.id)
-                add("location", location(stop.location))
-                addProperty("address", stop.address)
-                add("preferences", preferences(stop.preferences))
-                addProperty("visitMinutes", stop.visitMinutes)
-                addProperty("admissionTwd", stop.admissionTwd)
-                addProperty("sourceUrl", stop.sourceUrl)
-                if (timed) {
-                    addProperty("feeKnown", stop.feeKnown)
-                    add("details", gson.toJsonTree(stop.details))
-                }
-            }) }
+            snapshot.stops.forEach { add(stop(it, timed)) }
         })
         root.add("estimate", JsonObject().apply {
             addProperty("straightDistanceKm", snapshot.estimate.straightDistanceKm)
@@ -95,18 +83,7 @@ object SavedTripCodec {
             if (timed) nullableNumber(conditions, "departureEpochSeconds")?.longValueExact() else null,
             if (timed) nullableNumber(conditions, "mealCostTwd")?.intValueExact() else null
         )
-        val stops = root.getAsJsonArray("stops").map { element ->
-            val stop = element.asJsonObject
-            val stopFields = arrayOf("id", "location", "address", "preferences", "visitMinutes", "admissionTwd", "sourceUrl")
-            if (timed) requireKeys(stop, *stopFields, "feeKnown", "details") else requireKeys(stop, *stopFields)
-            val id = string(stop, "id")
-            LocalAttraction(id, readLocation(stop.getAsJsonObject("location")),
-                string(stop, "address"), readPreferences(stop.getAsJsonArray("preferences")),
-                number(stop, "visitMinutes").intValueExact(), number(stop, "admissionTwd").intValueExact(),
-                string(stop, "sourceUrl"),
-                if (timed) boolean(stop, "feeKnown") else !id.startsWith(OnlineAttractions.PREFIX),
-                if (timed) gson.fromJson(stop.get("details"), AttractionDetails::class.java) else null)
-        }
+        val stops = root.getAsJsonArray("stops").map { readStop(it.asJsonObject, timed) }
         val estimate = root.getAsJsonObject("estimate")
         requireKeys(estimate, "straightDistanceKm", "travelMinutes", "visitMinutes", "admissionTwd", "methodDescription")
         SavedTripSnapshot(tripConditions, stops, SavedRouteEstimate(
@@ -120,6 +97,41 @@ object SavedTripCodec {
             } else null)
     } catch (e: Exception) {
         throw IOException("Invalid or unsupported saved trip snapshot", e)
+    }
+
+    /** A single spot in the same format as a stop of a current snapshot. */
+    fun encodeSpot(spot: LocalAttraction): String = stop(spot, timed = true).toString()
+
+    fun decodeSpot(json: String): LocalAttraction = try {
+        readStop(JsonParser.parseString(json).asJsonObject, timed = true)
+    } catch (e: Exception) {
+        throw IOException("Invalid saved spot", e)
+    }
+
+    private fun stop(stop: LocalAttraction, timed: Boolean) = JsonObject().apply {
+        addProperty("id", stop.id)
+        add("location", location(stop.location))
+        addProperty("address", stop.address)
+        add("preferences", preferences(stop.preferences))
+        addProperty("visitMinutes", stop.visitMinutes)
+        addProperty("admissionTwd", stop.admissionTwd)
+        addProperty("sourceUrl", stop.sourceUrl)
+        if (timed) {
+            addProperty("feeKnown", stop.feeKnown)
+            add("details", gson.toJsonTree(stop.details))
+        }
+    }
+
+    private fun readStop(stop: JsonObject, timed: Boolean): LocalAttraction {
+        val stopFields = arrayOf("id", "location", "address", "preferences", "visitMinutes", "admissionTwd", "sourceUrl")
+        if (timed) requireKeys(stop, *stopFields, "feeKnown", "details") else requireKeys(stop, *stopFields)
+        val id = string(stop, "id")
+        return LocalAttraction(id, readLocation(stop.getAsJsonObject("location")),
+            string(stop, "address"), readPreferences(stop.getAsJsonArray("preferences")),
+            number(stop, "visitMinutes").intValueExact(), number(stop, "admissionTwd").intValueExact(),
+            string(stop, "sourceUrl"),
+            if (timed) boolean(stop, "feeKnown") else !id.startsWith(OnlineAttractions.PREFIX),
+            if (timed) gson.fromJson(stop.get("details"), AttractionDetails::class.java) else null)
     }
 
     private fun location(value: Departure) = JsonObject().apply {

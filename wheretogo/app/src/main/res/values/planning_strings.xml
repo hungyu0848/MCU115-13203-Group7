@@ -80,7 +80,13 @@
     <string name="preference_empty_note">未選偏好時，推薦綜合景點。</string>
     <string name="trip_detail_title">行程詳情</string>
     <string name="mode_recommended">推薦景點</string>
-    <string name="mode_online">線上搜尋</string>
+    <string name="mode_favorites">我的收藏</string>
+    <string name="favorites_empty">還沒有收藏的景點。在推薦景點按愛心，下次規劃就能直接選。</string>
+    <string name="favorites_no_match">收藏裡沒有符合關鍵字的景點。</string>
+    <string name="favorite_add_for">收藏%1$s</string>
+    <string name="favorite_remove_for">取消收藏%1$s</string>
+    <string name="favorite_removed">已取消收藏</string>
+    <string name="favorite_undo">復原</string>
     <string name="online_included">另含北部線上景點 %1$d 筆。</string>
     <string name="online_offline_fallback">目前無法連線，先以內建景點推薦。</string>
     <string name="place_searching">搜尋中…</string>

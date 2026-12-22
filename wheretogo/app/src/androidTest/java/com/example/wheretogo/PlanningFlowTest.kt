@@ -169,6 +169,62 @@ class PlanningFlowTest {
         }
     }
 
+    /** Uses a spot that is not kept yet and removes it again, so the account's own favourites stay as they were. */
+    @Test fun favoriteIsKeptForTheNextPlanAndCanBeUndone() {
+        fun card(activity: PlanningActivity, id: String): View? =
+            activity.findViewById<LinearLayout>(R.id.spot_list).let { list ->
+                (0 until list.childCount).map(list::getChildAt).firstOrNull { it.tag == id }
+            }
+        fun heart(activity: PlanningActivity, id: String) =
+            requireNotNull(card(activity, id)).findViewById<View>(R.id.spot_favorite)
+        fun removeLabel(activity: PlanningActivity, name: String) = activity.getString(R.string.favorite_remove_for, name)
+        var id = ""
+        var name = ""
+        ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
+            scenario.chooseDeparture()
+            scenario.onActivity { it.findViewById<View>(R.id.conditions_next).performClick() }
+            awaitDeparture(scenario) { it.findViewById<LinearLayout>(R.id.spot_list).getChildAt(0)
+                ?.findViewById<View>(R.id.spot_favorite)?.isEnabled == true }
+            scenario.onActivity { activity ->
+                val list = activity.findViewById<LinearLayout>(R.id.spot_list)
+                val row = (0 until list.childCount).map(list::getChildAt).first {
+                    val title = it.findViewById<TextView>(R.id.spot_checked).text.toString()
+                    it.findViewById<View>(R.id.spot_favorite).contentDescription == activity.getString(R.string.favorite_add_for, title)
+                }
+                id = row.tag as String
+                name = row.findViewById<TextView>(R.id.spot_checked).text.toString()
+                heart(activity, id).performClick()
+                assertEquals(removeLabel(activity, name), heart(activity, id).contentDescription)
+            }
+        }
+        ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
+            scenario.chooseDeparture()
+            scenario.onActivity {
+                it.findViewById<View>(R.id.conditions_next).performClick()
+                it.findViewById<RadioGroup>(R.id.spot_mode).check(R.id.mode_favorites)
+            }
+            awaitDeparture(scenario) { card(it, id) != null }
+            scenario.recreate()
+            awaitDeparture(scenario) { card(it, id) != null }
+            scenario.onActivity { activity ->
+                assertEquals(activity.getString(R.string.mode_favorites),
+                    activity.findViewById<TextView>(R.id.spots_heading).text.toString())
+                heart(activity, id).performClick()
+                assertNull(card(activity, id))
+            }
+            onView(withText(R.string.favorite_undo)).perform(click())
+            awaitDeparture(scenario) { card(it, id) != null }
+            scenario.onActivity { activity ->
+                requireNotNull(card(activity, id)).findViewById<MaterialCheckBox>(R.id.spot_checked).isChecked = true
+                activity.findViewById<View>(R.id.arrange_route).performClick()
+                assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.route_panel).visibility)
+                activity.findViewById<View>(R.id.planning_back).performClick()
+                heart(activity, id).performClick()
+                assertNull(card(activity, id))
+            }
+        }
+    }
+
     @Test fun homepageOpensPlanningAndBackReturnsHome() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val deadline = android.os.SystemClock.uptimeMillis() + 10_000
