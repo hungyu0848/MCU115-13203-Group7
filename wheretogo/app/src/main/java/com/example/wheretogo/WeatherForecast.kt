@@ -69,6 +69,18 @@ object WeatherForecast {
         return parseNearest(fetchSeries(latitude, longitude), targetEpochSeconds)
     }
 
+    /** The highest chance of rain in any hour of an outing, or null when the forecast does not cover it. */
+    fun highestRainChance(json: String, from: Long, until: Long): Int? = try {
+        val hourly = JsonParser.parseString(json).asJsonObject.getAsJsonObject("hourly")
+        val chances = hourly.getAsJsonArray("precipitation_probability")
+        hourly.getAsJsonArray("time").withIndex()
+            .filter { (_, time) -> time.asLong in from - 1800..until }
+            .mapNotNull { (index, _) -> chances[index].takeUnless { it.isJsonNull }?.asInt?.takeIf { it in 0..100 } }
+            .maxOrNull()
+    } catch (_: RuntimeException) {
+        null
+    }
+
     fun fetchSeries(latitude: Double, longitude: Double): String = download(requestUrl(latitude, longitude))
 
     /** One request for several places; the answers keep the order of [places]. */

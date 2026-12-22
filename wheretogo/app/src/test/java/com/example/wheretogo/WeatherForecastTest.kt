@@ -26,6 +26,14 @@ class WeatherForecastTest {
         assertThrows(IOException::class.java) { WeatherForecast.parseNearest(json.replace("[3600,7200,10800]", "[7200,3600,10800]"), 7200) }
     }
 
+    @Test fun theHighestRainChanceOnlyCoversTheOuting() {
+        assertEquals(10, WeatherForecast.highestRainChance(json, 3600, 7200))
+        assertEquals(80, WeatherForecast.highestRainChance(json, 3600, 10800))
+        assertNull(WeatherForecast.highestRainChance(json, 7200, 7300))
+        assertNull(WeatherForecast.highestRainChance(json, 90_000, 99_000))
+        assertNull(WeatherForecast.highestRainChance("{}", 3600, 7200))
+    }
+
     @Test fun missingOptionalSeriesAreUnavailableRatherThanInvented() {
         val missing = """{"timezone":"Asia/Taipei","hourly":{"time":[3600]}}"""
         val weather = WeatherForecast.parseNearest(missing, 3600)

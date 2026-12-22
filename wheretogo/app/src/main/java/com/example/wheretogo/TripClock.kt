@@ -31,7 +31,7 @@ internal object TripClock {
 
     // Taiwan keeps UTC+8 all year, so plain arithmetic replaces a Calendar per check.
     private const val UTC_OFFSET = 8 * 3600L
-    private fun minuteOfDay(epochSeconds: Long) = (Math.floorMod(epochSeconds + UTC_OFFSET, 86_400L) / 60).toInt()
+    fun minuteOfDay(epochSeconds: Long) = (Math.floorMod(epochSeconds + UTC_OFFSET, 86_400L) / 60).toInt()
     /** Monday is 0; 1970-01-01 was a Thursday. */
     private fun weekday(epochSeconds: Long) = Math.floorMod(Math.floorDiv(epochSeconds + UTC_OFFSET, 86_400L) + 3, 7L).toInt()
 
@@ -49,15 +49,20 @@ internal object TripClock {
         val minute = minuteOfDay(arrival)
         if (!open) return spot.openingWindows.filter { it.days and today != 0 && it.start > minute }
             .minOfOrNull { it.start }?.let(Visit::OpensLater) ?: Visit.Closed
-        val leaving = arrival + spot.visitMinutes * 60L
-        if (spot.visitMinutes == 0 || isOpen(spot, leaving - 60) != false) return null
+        // A meal may be eaten next door, so only the visit itself has to fit the hours.
+        val minutes = spot.visitMinutes - (spot.details?.mealMinutes ?: 0)
+        val leaving = arrival + minutes * 60L
+        if (minutes <= 0 || isOpen(spot, leaving - 60) != false) return null
         return spot.openingWindows.filter { it.start <= it.end && it.days and today != 0 && minute in it.start until it.end }
             .maxOfOrNull { it.end }?.let(Visit::ClosesEarly)
     }
 
     /** False only when the known hours leave no open moment between [from] and [to]. */
     fun opensDuring(spot: LocalAttraction, from: Long, to: Long): Boolean =
-        spot.openingWindows.isEmpty() || (from..maxOf(from, to) step 15 * 60L).any { isOpen(spot, it) == true }
+        (from..maxOf(from, to) step 15 * 60L).any { suits(spot, it) }
+
+    /** Open, or not known to be closed; without published hours a night market only suits the evening and a museum the day. */
+    fun suits(spot: LocalAttraction, arrival: Long?): Boolean = isWithin(spot.sensibleWindows, arrival) != false
 
     /** Opening times on the day of [arrival], or null when unknown. A whole day gives an empty list. */
     fun hoursOn(spot: LocalAttraction, arrival: Long): List<String>? {
@@ -68,8 +73,9 @@ internal object TripClock {
         return today.sortedBy { it.start }.map { clock(it.start) + "–" + clock(it.end) }
     }
 
-    fun isOpen(spot: LocalAttraction, epochSeconds: Long?): Boolean? {
-        val windows = spot.openingWindows
+    fun isOpen(spot: LocalAttraction, epochSeconds: Long?): Boolean? = isWithin(spot.openingWindows, epochSeconds)
+
+    private fun isWithin(windows: List<OpeningWindow>, epochSeconds: Long?): Boolean? {
         if (windows.isEmpty() || epochSeconds == null) return null
         val day = weekday(epochSeconds)
         val minute = minuteOfDay(epochSeconds)

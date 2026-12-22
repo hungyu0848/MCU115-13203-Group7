@@ -35,7 +35,7 @@ class RestAreaTest {
         val suggested = requireNotNull(RestArea.suggest(baseline, listOf(facility)))
         assertEquals(listOf(destination), baseline.stops)
         assertEquals(listOf("rest:${facility.id}", destination.id), suggested.stops.map { it.id })
-        assertEquals(20L, suggested.visitMinutes - baseline.visitMinutes)
+        assertEquals(RestArea.stop.visitMinutes.toLong(), suggested.visitMinutes - baseline.visitMinutes)
         assertEquals(baseline.knownCostTwd, suggested.knownCostTwd)
 
         val nearClosing = baseline.copy(conditions = conditions.copy(
@@ -43,6 +43,18 @@ class RestAreaTest {
         assertNull(RestArea.suggest(nearClosing, listOf(facility)))
     }
 
+    @Test fun parksAndVisitorCentresOnTheWayAreOfferedButNotNextToAStopOrOnAShortRide() {
+        fun place(name: String, latitude: Double, price: Int = 0) = LocalAttraction("t:$name",
+            Departure(name, latitude, 121.3), "桃園市", emptySet(), 40, price, "https://example.org")
+        val conditions = TripConditions(Departure("起點", 25.0, 121.3), AvailableTime.HALF_DAY, 500)
+        fun route(latitude: Double) = (RoutePlanner.inOrder(conditions, listOf(place("老街", latitude))) as RouteResult.Ready).route
+        val catalogue = listOf(place("收費公園", 25.07, 50), place("國家公園", 25.07), place("老街公園", 25.1401), place("中途公園", 25.09))
+        val suggested = requireNotNull(RestArea.suggest(route(25.14), catalogue))
+        assertEquals("中途公園", suggested.stops.single { it.isRest }.location.name)
+        assertNull(RestArea.suggest(route(25.14), catalogue.dropLast(1)))
+        assertNull(RestArea.suggest(route(25.03), listOf(place("中途公園", 25.015))))
+    }
+
     private fun fixtureDestination(facility: LocalAttraction) = facility.copy(id = "destination",
-        location = Departure("目的地", 24.598, 121.8645), visitMinutes = 30, details = null)
+        location = Departure("目的地", 24.650, 121.8645), visitMinutes = 30, details = null)
 }

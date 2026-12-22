@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -77,6 +78,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render(state: AuthState) {
+        if (state.account != null && model.takeRegistered()) {
+            Toast.makeText(this, R.string.registration_signed_in, Toast.LENGTH_LONG).show()
+        }
         if (signInOnly && state.page == AuthPage.SESSION) {
             if (state.busy) return
             if (state.account == null) model.navigate(AuthPage.LOGIN)

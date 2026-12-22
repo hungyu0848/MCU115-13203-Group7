@@ -96,7 +96,8 @@ internal object OnlineAttractions {
             val priced = near.firstOrNull { it.isPaid } ?: near.firstOrNull { it.feeKnown } ?: same.first()
             same.first().copy(admissionTwd = priced.admissionTwd, feeKnown = priced.feeKnown,
                 preferences = same.flatMapTo(mutableSetOf()) { it.preferences },
-                details = same.first().details?.copy(feeNote = priced.details?.feeNote))
+                details = same.first().details?.copy(feeNote = priced.details?.feeNote),
+                factory = same.any { it.factory }).completed()
         }
 
     private fun read(input: Reader): List<Pair<LocalAttraction, Fee>> {
@@ -160,7 +161,7 @@ internal object OnlineAttractions {
             row.text("ServiceTimeInfo"), emptyList(), estimated, feeNote(fee.text))
         return LocalAttraction(PREFIX + id, Departure(name, lat, lon),
             tidyAddress(city + address.text("Town") + address.text("StreetAddress")), tags, minutes, 0, SOURCE,
-            feeKnown = false, details = details) to fee
+            feeKnown = false, details = details, factory = SpotKind.isFactory(classes)) to fee
     }
 
     internal fun feeNote(text: String): String? =

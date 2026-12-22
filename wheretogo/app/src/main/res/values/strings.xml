@@ -29,6 +29,7 @@
     <string name="error_duplicate">此帳號已註冊，請使用其他帳號或返回登入。</string>
     <string name="error_credentials">帳號或密碼錯誤，請重新輸入。</string>
     <string name="error_storage">無法完成本機資料操作，請稍後重試。</string>
+    <string name="registration_signed_in">註冊完成，已幫你登入。</string>
     <string name="registration_success">註冊成功，請使用新帳號登入。</string>
     <string name="session_title">登入成功</string>
     <string name="session_note">此頁僅供登入功能測試，並非正式首頁。</string>

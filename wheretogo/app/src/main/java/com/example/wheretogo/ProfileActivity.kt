@@ -1,10 +1,12 @@
 package com.example.wheretogo
 
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -107,6 +109,13 @@ class ProfileActivity : AppCompatActivity() {
         }
         val feedbackPanel = findViewById<View>(R.id.feedback_panel)
         val aboutPanel = findViewById<View>(R.id.about_panel)
+        val usagePanel = findViewById<View>(R.id.usage_panel)
+        usagePanel.isVisible = savedInstanceState?.getBoolean("usage_open") == true
+        findViewById<View>(R.id.profile_usage).setOnClickListener {
+            usagePanel.isVisible = !usagePanel.isVisible
+            if (usagePanel.isVisible) loadUsage()
+        }
+        if (usagePanel.isVisible) loadUsage()
         feedbackPanel.isVisible = savedInstanceState?.getBoolean("feedback_open") == true
         aboutPanel.isVisible = savedInstanceState?.getBoolean("about_open") == true
         findViewById<View>(R.id.profile_feedback).setOnClickListener { feedbackPanel.isVisible = !feedbackPanel.isVisible }
@@ -132,6 +141,16 @@ class ProfileActivity : AppCompatActivity() {
             val completed = state.savedRequestId
             if (completed != null && model.takeSaveAnimation(completed)) status.playCompletionAnimation()
         }
+        val address = getString(R.string.feedback_email_address)
+        // Without an address the note only stays here, and the page says so.
+        findViewById<View>(R.id.feedback_help).isVisible = address.isBlank()
+        findViewById<View>(R.id.feedback_email).apply {
+            isVisible = address.isNotBlank()
+            setOnClickListener {
+                val draft = feedback.text.toString().trim()
+                if (draft.isEmpty()) feedback.error = getString(R.string.feedback_required) else sendEmail(address, draft)
+            }
+        }
         save.setOnClickListener {
             val draft = feedback.text.toString().trim()
             if (draft.isEmpty()) feedback.error = getString(R.string.feedback_required)
@@ -139,8 +158,30 @@ class ProfileActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadUsage() = ProjectRecords.summary(this) { summary ->
+        runOnUiThread { if (!isDestroyed && summary != null) showUsage(summary) }
+    }
+
+    private fun showUsage(summary: UsageSummary) {
+        fun show(id: Int, text: String) { findViewById<TextView>(id).text = text }
+        show(R.id.usage_planned, getString(R.string.usage_planned_value, summary.planned, summary.automatic))
+        show(R.id.usage_saved, getString(R.string.usage_times, summary.saved))
+        show(R.id.usage_favorites, getString(R.string.usage_times, summary.favorites))
+        show(R.id.usage_time, duration(summary.minutes))
+        show(R.id.usage_page, getString(summary.longestPage?.let(PAGE_NAMES::get) ?: R.string.usage_none))
+    }
+
+    private fun sendEmail(address: String, draft: String) {
+        val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
+            .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.feedback_email_subject)).putExtra(Intent.EXTRA_TEXT, draft)
+        try { startActivity(mail) } catch (_: ActivityNotFoundException) {
+            findViewById<TextView>(R.id.feedback_status).setText(R.string.feedback_email_unavailable)
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("usage_open", findViewById<View>(R.id.usage_panel)?.isVisible == true)
         outState.putBoolean("feedback_open", findViewById<View>(R.id.feedback_panel)?.isVisible == true)
         outState.putBoolean("about_open", findViewById<View>(R.id.about_panel)?.isVisible == true)
     }
@@ -163,6 +204,11 @@ class ProfileActivity : AppCompatActivity() {
     private fun hasSession() = accountId > 0 && accountId == SavedTripViewModel.activeAccountId(this)
 
     companion object {
+        private val PAGE_NAMES = mapOf("home" to R.string.page_home, "login" to R.string.page_login,
+            "register" to R.string.page_register, "conditions" to R.string.page_conditions,
+            "spots" to R.string.page_spots, "route" to R.string.page_route,
+            "saved_trips" to R.string.page_saved_trips, "saved_trip_detail" to R.string.page_saved_trip_detail,
+            "weather" to R.string.page_weather, "profile" to R.string.page_profile)
         const val EXTRA_ACCOUNT = "profile_account_label"
         const val EXTRA_ACCOUNT_ID = "profile_account_id"
     }

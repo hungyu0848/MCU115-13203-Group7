@@ -10,8 +10,8 @@ class PlanningCatalogTest {
         val conditions = TripConditions(start, AvailableTime.HALF_DAY, 500,
             setOf(PlacePreference.NATURE, PlacePreference.PHOTOGRAPHY))
         val results = PlanningCatalog.recommend(conditions)
-        // Full preference match and a verified fee improve the score.
-        assertEquals(listOf("fugui", "qianshui", "baisha"), results.map { it.id })
+        // Both recommended places match every preference, so the nearer one leads; the partial match comes last.
+        assertEquals(listOf("qianshui", "fugui", "baisha"), results.map { it.id })
         assertTrue(results.all { it.sourceUrl.startsWith("https://newtaipei.travel/") })
     }
 

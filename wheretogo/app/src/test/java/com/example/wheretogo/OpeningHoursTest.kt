@@ -32,6 +32,15 @@ class OpeningHoursTest {
         }
     }
 
+    /** The official system writes 01:00 to 12:59 where a place has no fixed hours. */
+    @Test fun thePlaceholderHoursAreNotTakenAsClosingAtNoon() {
+        assertEquals(emptyList<OpeningWindow>(), OpeningHours.parse("01:00-12:59"))
+        assertEquals("", OpeningHours.withoutPlaceholder("每日 01:00 ~ 12:59"))
+        assertEquals("08:00-17:00", OpeningHours.withoutPlaceholder("08:00-17:00"))
+        assertTrue(OpeningHours.isPlaceholder(OpeningWindow(127, 60, 779)))
+        assertFalse(OpeningHours.isPlaceholder(OpeningWindow(127, 60, 1020)))
+    }
+
     @Test fun routeNotesAndOrderRespectOpeningHours() {
         // 2026-12-23 is a Wednesday.
         val leaving = requireNotNull(TripClock.parse("2026-12-23 09:00"))

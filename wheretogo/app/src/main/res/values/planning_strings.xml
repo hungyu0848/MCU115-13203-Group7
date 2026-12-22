@@ -30,7 +30,8 @@
     <string name="departure_search">搜尋地點</string>
     <string name="departure_search_empty">找不到這個地點，換個關鍵字試試。</string>
     <string name="departure_search_failed">目前無法搜尋，請確認網路後再試。</string>
-    <string name="departure_search_found">請點選出發地。</string>
+    <string name="departure_search_found">還差一步：從下方搜尋結果點選出發地。</string>
+    <string name="departure_search_first">請先搜尋並點選出發地。</string>
     <string name="preference_label">景點偏好</string>
     <string name="preference_help">選填・可複選</string>
     <string name="pref_nature">自然風景</string>
@@ -64,7 +65,10 @@
     <string name="spot_photos">查看照片</string>
     <string name="source_link">查看官方資訊</string>
     <string name="browser_unavailable">找不到可開啟網頁的應用程式。</string>
-    <string name="spot_summary">距離約 %1$.1f km · 停留 %2$d 分 · %3$s</string>
+    <string name="spot_summary">距離約 %1$.1f km · %2$s\n%3$s</string>
+    <string name="spot_stay">停留 %1$d 分</string>
+    <string name="spot_stay_about">停留約 %1$d 分</string>
+    <string name="conditions_rain">降雨機率 %1$d%%，室內景點優先</string>
     <string name="spot_fee">NT$&#160;%1$d</string>
     <string name="spot_fee_unknown">入場費未知</string>
     <string name="spot_fee_note">票價說明：%1$s</string>

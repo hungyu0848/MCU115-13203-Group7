@@ -19,6 +19,13 @@ internal object OpeningHours {
     private val harmless = Regex("[(](?:需事先預約|須事先預約|請事先預約|需預約|須預約)[)]|全年無休")
     private val cache = ConcurrentHashMap<String, List<OpeningWindow>>()
 
+    /** The official system stores "no fixed hours" as 01:00 to 12:59, which would close a square at noon. */
+    fun isPlaceholder(window: OpeningWindow) = window.start == 60 && window.end == 12 * 60 + 59
+
+    fun withoutPlaceholder(text: String) = if (PLACEHOLDER.containsMatchIn(text)) "" else text
+
+    private val PLACEHOLDER = Regex("0?1:00\\s*[-~～–—－至]\\s*12:59")
+
     fun parse(raw: String): List<OpeningWindow> =
         if (raw.isBlank()) emptyList() else cache.getOrPut(raw) { read(raw) }
 
@@ -31,6 +38,7 @@ internal object OpeningHours {
             .replace(Regex("(?:營業|開放|開館|參觀)時間:?"), "")
             .replace(harmless, "").trim(',', '.', '、', ':')
         if (allDay.matches(text)) return listOf(OpeningWindow(ALL_DAYS, 0, 1440))
+        if (PLACEHOLDER.containsMatchIn(text)) return emptyList()
         val open = mutableListOf<OpeningWindow>()
         var closed = 0
         var end = 0

@@ -24,6 +24,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val session = application.getSharedPreferences("auth_session", Application.MODE_PRIVATE)
     private val mutableState = MutableLiveData(AuthState(AuthPage.SESSION, busy = true))
     val state: LiveData<AuthState> = mutableState
+    @Volatile private var justRegistered = false
 
     init {
         executor.execute {
@@ -84,7 +85,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     when (repository.register(rawAccount, password)) {
                         Registration.CREATED -> {
                             ProjectRecords.usage(getApplication(), "register")
-                            AuthState(message = R.string.registration_success)
+                            // The account exists now; if the session cannot be stored, signing in by hand still works.
+                            runCatching {
+                                startSession(checkNotNull(database.accounts().findByAccount(AccountRules.normalize(rawAccount))))
+                            }.onSuccess { justRegistered = true }
+                                .getOrElse { AuthState(message = R.string.registration_success) }
                         }
                         Registration.DUPLICATE -> current.copy(message = R.string.error_duplicate)
                     }
@@ -92,9 +97,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     val account = repository.login(rawAccount, password)
                     if (account == null) current.copy(message = R.string.error_credentials)
                     else {
-                        check(session.edit().putLong("account_id", account.id).commit())
-                        ProjectRecords.usage(getApplication(), "login")
-                        AuthState(AuthPage.SESSION, account = account.account)
+                        startSession(account).also { ProjectRecords.usage(getApplication(), "login") }
                     }
                 }
             } catch (_: Exception) { current.copy(message = R.string.error_storage) }
@@ -102,6 +105,14 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             mutableState.postValue(next.copy(busy = false))
         }
     }
+
+    private fun startSession(account: Account): AuthState {
+        check(session.edit().putLong("account_id", account.id).commit())
+        return AuthState(AuthPage.SESSION, account = account.account)
+    }
+
+    /** True once, for the first screen after signing up. */
+    fun takeRegistered(): Boolean = justRegistered.also { justRegistered = false }
 
     fun logout() {
         val current = mutableState.value ?: return

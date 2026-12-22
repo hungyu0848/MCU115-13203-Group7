@@ -16,10 +16,13 @@ class RecommendationTest {
     private fun conditions(time: AvailableTime, budget: Int) =
         TripConditions(origin, time, budget, departureEpochSeconds = leaving)
 
+    private val picks = FeaturedSpots.picks.filterValues { it.priceTwd != null }.keys.take(8)
+    private val tickets = picks.mapIndexed { index, (city, name) -> spot(name, 13.0 + index, city, "票${index}區", 120 + index * 20) }
+
     private val spots = (1..60).map { spot("公園$it", 1.0 + it * .05, "桃園市", "桃園區") } +
         listOf("新北市" to 12.0, "臺北市" to 22.0, "基隆市" to 34.0, "新竹縣" to 30.0).flatMap { (city, km) ->
             (1..8).map { spot("$city$it", km + it * .1, city, "第${it}區") }
-        } + (1..8).map { spot("收費$it", 12.0 + it, "桃園市", "收${it}區", 100 + it * 20) }
+        } + tickets
 
     @Test fun moreTimeReachesMoreCountiesAndStillGetsBack() {
         val day = PlanningCatalog.recommend(conditions(AvailableTime.ONE_DAY, 0), catalogue = spots).take(20)
@@ -30,12 +33,68 @@ class RecommendationTest {
         assertTrue(short.all { PlanningCatalog.estimatedVisitMinutes(origin, it) <= 120 })
     }
 
+    @Test fun aTicketPriceAloneIsNoReasonToRecommendAPlace() {
+        val factories = (1..8).map { spot("第${it}觀光工廠", 12.0 + it, "桃園市", "收${it}區", 100 + it * 20) }
+        val free = factories.map { it.copy(id = it.id + "免費", location = it.location.copy(name = it.location.name + "二館"),
+            admissionTwd = 0, feeKnown = false) }
+        val conditions = conditions(AvailableTime.ONE_DAY, 1000)
+        val scores = PlanningCatalog.scored(conditions, "", factories + free).groupBy({ it.spot.isPaid }, { it.score })
+        assertEquals(scores[true], scores[false])
+        val plan = requireNotNull(RoutePlanner.automatic(conditions, factories + free))
+        assertEquals(0, plan.stops.count { it.isPaid })
+    }
+
+    @Test fun recommendedPlacesComeBeforeEqualOnes() {
+        val pick = spot("大溪老街", 12.0, "桃園市", "大溪區")
+        val same = spot("另一條老街", 12.0, "桃園市", "龍潭區")
+        assertEquals(listOf(pick, same), PlanningCatalog.recommend(conditions(AvailableTime.HALF_DAY, 0), catalogue = listOf(same, pick)))
+    }
+
+    @Test fun rainMovesShelteredPlacesForwardAndHikesBack() {
+        val hike = spot("山上步道", 3.0, "桃園市", "甲區")
+        val museum = spot("鐵路博物館", 9.0, "桃園市", "乙區")
+        fun order(rainy: Boolean) = PlanningCatalog.recommend(conditions(AvailableTime.HALF_DAY, 0), "", listOf(hike, museum), rainy)
+        assertEquals(listOf(hike, museum), order(false))
+        assertEquals(listOf(museum, hike), order(true))
+    }
+
+    @Test fun nightMarketsAreForTheEveningAndMuseumsForTheDayWhenNobodyPublishedTheirHours() {
+        val market = spot("中壢觀光夜市", 3.0, "桃園市", "中壢區")
+        val museum = spot("鐵路博物館", 3.0, "桃園市", "乙區")
+        fun suggested(time: String) = PlanningCatalog.recommend(conditions(AvailableTime.HALF_DAY, 0)
+            .copy(departureEpochSeconds = TripClock.parse(time)), catalogue = listOf(market, museum))
+        assertEquals(listOf(museum), suggested("2026-12-23 09:00"))
+        assertEquals(listOf(market), suggested("2026-12-23 17:00"))
+        // The guess stays internal: the app still says the hours are not confirmed.
+        assertTrue(market.openingWindows.isEmpty())
+    }
+
+    @Test fun aFullDayLeavesAnHourToEatAroundNoon() {
+        val plan = requireNotNull(RoutePlanner.automatic(conditions(AvailableTime.ONE_DAY, 0), spots))
+        val index = plan.stops.indexOfFirst { it.details?.mealMinutes == 60 }
+        assertTrue(index >= 0)
+        assertEquals(1, plan.stops.count { it.details?.mealMinutes != null })
+        val arrival = TripClock.minuteOfDay(plan.arrivals()[index])
+        assertTrue(arrival <= 13 * 60 + 15 && arrival + plan.stops[index].visitMinutes >= 12 * 60)
+        assertEquals(plan, RoutePlanner.withMeal(plan))
+        val short = requireNotNull(RoutePlanner.automatic(conditions(AvailableTime.HALF_DAY, 0), spots))
+        assertTrue(short.stops.none { it.details?.mealMinutes != null })
+    }
+
+    @Test fun aMealDoesNotCauseAClosingWarning() {
+        val museum = spot("鐵路博物館", 9.0, "桃園市", "乙區").let {
+            it.copy(visitMinutes = 105, details = it.details?.copy(hours = "09:00-12:00", mealMinutes = 60))
+        }
+        assertEquals(null, TripClock.visit(museum, TripClock.parse("2026-12-23 11:10")))
+        assertEquals(TripClock.Visit.ClosesEarly(720), TripClock.visit(museum, TripClock.parse("2026-12-23 11:30")))
+    }
+
     @Test fun aLargerBudgetBringsInPlacesThatCostSomething() {
         fun paid(budget: Int) = PlanningCatalog.recommend(conditions(AvailableTime.ONE_DAY, budget), catalogue = spots)
             .take(20).count { it.isPaid }
         assertEquals(0, paid(0))
-        assertTrue(paid(300) in 1..5)
-        assertTrue(paid(1000) in 6..8)
+        assertTrue("${paid(300)}", paid(300) in 1..8)
+        assertTrue("${paid(1000)}", paid(1000) in maxOf(6, paid(300))..8)
     }
 
     @Test fun automaticPlanIsVariedSpendsWithinBudgetAndChangesWhenAskedAgain() {

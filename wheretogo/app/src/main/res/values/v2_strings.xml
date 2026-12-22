@@ -43,6 +43,7 @@
     <string name="v2_replace">要儲存並更新這筆行程嗎？</string>
     <string name="v2_discard">放棄變更</string>
     <string name="v2_total_cost">預估每人花費 NT$ %1$d</string>
+    <string name="v2_total_tickets">每人門票 NT$ %1$d（不含交通與餐飲）</string>
     <string name="v2_next_station">導航到下一站</string>
     <string name="v2_all_stops">在 Google Maps 開啟完整行程</string>
     <string name="v2_maps_mode">Google Maps 將嘗試使用機車模式。若裝置或地區未支援，請核對交通方式後再開始導航。</string>

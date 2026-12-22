@@ -41,6 +41,39 @@
             <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_chevron_end" android:importantForAccessibility="no" />
         </LinearLayout>
         <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="52dp" android:background="@color/travel_outline" />
+        <LinearLayout android:id="@+id/profile_usage" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="72dp" android:gravity="center_vertical" android:orientation="horizontal"
+            android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+            <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/ic_usage" app:tint="@color/travel_text" android:importantForAccessibility="no" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="@dimen/travel_space_large" android:orientation="vertical">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/usage_title" android:textStyle="bold" android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="@string/usage_row_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+            </LinearLayout>
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_chevron_end" android:importantForAccessibility="no" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/usage_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:paddingStart="52dp" android:paddingBottom="@dimen/travel_space_small">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/usage_planned" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                <TextView android:id="@+id/usage_planned" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/usage_saved" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                <TextView android:id="@+id/usage_saved" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/usage_favorites" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                <TextView android:id="@+id/usage_favorites" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/usage_time" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                <TextView android:id="@+id/usage_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/usage_page" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+                <TextView android:id="@+id/usage_page" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body" />
+            </LinearLayout>
+        </LinearLayout>
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="52dp" android:background="@color/travel_outline" />
         <LinearLayout android:id="@+id/profile_feedback" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:minHeight="72dp" android:gravity="center_vertical" android:orientation="horizontal"
             android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true">
@@ -52,7 +85,7 @@
             <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_chevron_end" android:importantForAccessibility="no" />
         </LinearLayout>
         <LinearLayout android:id="@+id/feedback_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:paddingStart="52dp">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/feedback_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/feedback_help" android:text="@string/feedback_help" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.WhereToGo.Field" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:hint="@string/feedback_input">
@@ -64,6 +97,9 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/feedback_save"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:minHeight="@dimen/travel_touch_target" android:text="@string/feedback_save" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/feedback_email"
+                style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="@string/feedback_email" />
             <TextView android:id="@+id/feedback_status" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:textAppearance="@style/TextAppearance.WhereToGo.Body" android:accessibilityLiveRegion="polite" />
         </LinearLayout>

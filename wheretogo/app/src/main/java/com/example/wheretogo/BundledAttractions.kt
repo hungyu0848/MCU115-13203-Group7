@@ -103,13 +103,17 @@ private fun parseAttraction(row: JsonObject): LocalAttraction {
         price[0].asString to price[1].asInt
     }.orEmpty()
     val fee = TicketPrice.resolve(note, prices, row.get("free")?.asBoolean == true)
+    val windows = row.getAsJsonArray("windows").map {
+        val window = it.asJsonObject
+        OpeningWindow(window.get("days").asInt, window.get("start").asInt, window.get("end").asInt)
+    }.filterNot(OpeningHours::isPlaceholder)
     val details = AttractionDetails(text("city"), text("description"), text("updated"), text("setting"),
-        text("hours"), row.getAsJsonArray("windows").map {
-            val window = it.asJsonObject
-            OpeningWindow(window.get("days").asInt, window.get("start").asInt, window.get("end").asInt)
-        }, row.get("durationEstimated").asBoolean, OnlineAttractions.feeNote(note))
+        OpeningHours.withoutPlaceholder(text("hours")), windows, row.get("durationEstimated").asBoolean,
+        OnlineAttractions.feeNote(note))
+    val classes = row.getAsJsonArray("classes")?.mapTo(HashSet()) { it.asInt }.orEmpty()
     return LocalAttraction(text("id"),
         Departure(text("name"), row.get("latitude").asDouble, row.get("longitude").asDouble),
         OnlineAttractions.tidyAddress(text("address")), row.getAsJsonArray("tags").map { PlacePreference.valueOf(it.asString) }.toSet(),
-        row.get("minutes").asInt, fee ?: 0, text("source"), feeKnown = fee != null, details = details)
+        row.get("minutes").asInt, fee ?: 0, text("source"), feeKnown = fee != null, details = details,
+        factory = SpotKind.isFactory(classes)).completed()
 }

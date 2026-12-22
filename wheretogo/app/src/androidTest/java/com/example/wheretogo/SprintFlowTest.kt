@@ -85,14 +85,12 @@ class SprintFlowTest {
                 it.enter(R.id.confirmation, password)
                 it.findViewById<View>(R.id.submit).performClick()
             }
-            awaitSignIn("registration") { it.hasText(R.id.message, R.string.registration_success) }
-            onSignIn {
-                it.enter(R.id.account, account)
-                it.enter(R.id.password, password)
-                it.findViewById<View>(R.id.submit).performClick()
-            }
-            await(planning, "login", timeoutMillis = 90_000) { SavedTripViewModel.activeAccountId(it) > 0 }
+            // Signing up signs in as well and carries on with saving the trip.
+            val registering = SystemClock.elapsedRealtime()
+            await(planning, "registration and login", timeoutMillis = 90_000) { SavedTripViewModel.activeAccountId(it) > 0 }
+            Log.i("SprintFlowTest", "registration completed in ${SystemClock.elapsedRealtime() - registering} ms")
             await(planning, "saved trip confirmation") { it.hasText(R.id.trip_save_status, R.string.trip_saved) }
+            planning.onActivity { assertTrue(it.hasText(R.id.save_trip, R.string.trip_saved_button)) }
         }
         ActivityScenario.launch(MainActivity::class.java).use { home ->
             home.recreate()
