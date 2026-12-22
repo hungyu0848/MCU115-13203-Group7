@@ -86,6 +86,12 @@ class PlanningActivity : AppCompatActivity() {
     private var departureSearchOpen = false
     private var onlineDeparture: Departure? = null
     private var accountId = -1L
+    private val isGuest get() = accountId <= 0
+    private var pendingSave = false
+    private var pendingFavorite: String? = null
+    private val signIn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        finishSignIn(it.resultCode == RESULT_OK)
+    }
     private var savedMode = false
     private var detailId = 0L
     private var savedInDraft = false
@@ -125,12 +131,16 @@ class PlanningActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        accountId = savedInstanceState?.getLong("draft_account") ?: SavedTripViewModel.activeAccountId(this)
-        if (accountId <= 0 || accountId != SavedTripViewModel.activeAccountId(this)) {
+        val active = SavedTripViewModel.activeAccountId(this)
+        // A guest's draft carries over to the account they sign in with.
+        accountId = savedInstanceState?.getLong("draft_account")?.takeIf { it > 0 } ?: active
+        savedMode = intent.getBooleanExtra(EXTRA_SAVED_TRIPS, false)
+        if (accountId != active || (savedMode && isGuest)) {
             finish()
             return
         }
-        savedMode = intent.getBooleanExtra(EXTRA_SAVED_TRIPS, false)
+        pendingSave = savedInstanceState?.getBoolean("pending_save") == true
+        pendingFavorite = savedInstanceState?.getString("pending_favorite")
         detailId = if (savedMode) {
             savedInstanceState?.getLong("saved_detail") ?: intent.getLongExtra(EXTRA_TRIP_ID, 0L)
         } else 0L
@@ -145,7 +155,7 @@ class PlanningActivity : AppCompatActivity() {
         onlineCatalog = ViewModelProvider(this)[OnlineCatalogViewModel::class.java]
         placeSearch = ViewModelProvider(this)[PlaceSearchViewModel::class.java]
         favorites = ViewModelProvider(this)[FavoriteSpotsViewModel::class.java]
-        favorites.load(accountId)
+        if (!isGuest) favorites.load(accountId)
         // Online-first: start the New Taipei catalogue download right away; built-in data stays as the fallback.
         if (!intent.getBooleanExtra(EXTRA_SAVED_TRIPS, false)) onlineCatalog.load()
         if (!savedMode || editingSaved) bundled = ViewModelProvider(this)[BundledAttractions::class.java]
@@ -166,6 +176,10 @@ class PlanningActivity : AppCompatActivity() {
         configurePlaceSearch(findViewById(R.id.spot_query), R.id.spot_search)
         findViewById<View>(R.id.save_trip).setOnClickListener {
             val route = currentRoute ?: return@setOnClickListener
+            if (isGuest) {
+                askToSignIn(R.string.sign_in_to_save) { pendingSave = true }
+                return@setOnClickListener
+            }
             val title = effectiveTitle()
             val id = detailId
             if (!editingSaved) savedTrips.save(accountId, route, routeEstimateMethod(route), title)
@@ -287,6 +301,7 @@ class PlanningActivity : AppCompatActivity() {
             if (showingSpots) {
                 hideKeyboard()
                 collectConditions(false)?.let(::renderSpots)
+                if (favoritesMode && isGuest) askToSignIn(R.string.favorites_guest)
             }
         }
         findViewById<View>(R.id.online_search).setOnClickListener {
@@ -383,12 +398,40 @@ class PlanningActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // This non-exported screen can only continue with an active local session.
-        if (accountId > 0 && accountId == SavedTripViewModel.activeAccountId(this)) usage.resume()
-        else finish()
+        // Guests can plan; a signed-in draft can only continue in its own account.
+        if (adoptSession()) usage.resume() else finish()
         if (showingRoute) findViewById<RouteMapView>(R.id.route_map).apply {
             if (loadState == MapLoadState.IDLE) loadVisibleTiles()
         }
+    }
+
+    private fun adoptSession(): Boolean {
+        val active = SavedTripViewModel.activeAccountId(this)
+        if (isGuest && active > 0) {
+            accountId = active
+            favorites.load(active)
+        }
+        return accountId == active
+    }
+
+    private fun askToSignIn(message: Int, remember: () -> Unit = {}) {
+        MaterialAlertDialogBuilder(this).setMessage(message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.sign_in_or_register) { _, _ ->
+                remember()
+                signIn.launch(MainActivity.signInIntent(this))
+            }.show()
+    }
+
+    /** Carries on with what the guest was doing when asked to sign in. */
+    private fun finishSignIn(signedIn: Boolean) {
+        val save = pendingSave
+        val favorite = pendingFavorite
+        pendingSave = false
+        pendingFavorite = null
+        if (!signedIn || !::favorites.isInitialized || !adoptSession() || isGuest) return
+        favorite?.let { favorites.set(accountId, SavedTripCodec.decodeSpot(it), true) }
+        if (save) findViewById<View>(R.id.save_trip).performClick()
     }
 
     override fun onPause() {
@@ -783,8 +826,12 @@ class PlanningActivity : AppCompatActivity() {
             // Everything the user kept, even past the time or budget; the route page warns about those.
             val kept = favorites.state.value?.spots
             val shown = FavoriteSpots.arrange(kept.orEmpty(), localSpots + online, conditions.departure, query)
-            empty.setText(if (kept.isNullOrEmpty()) R.string.favorites_empty else R.string.favorites_no_match)
-            empty.isVisible = kept != null && shown.isEmpty()
+            empty.setText(when {
+                isGuest -> R.string.favorites_guest
+                kept.isNullOrEmpty() -> R.string.favorites_empty
+                else -> R.string.favorites_no_match
+            })
+            empty.isVisible = (isGuest || kept != null) && shown.isEmpty()
             renderSpotCards(list, conditions, shown)
             renderCount()
             return
@@ -886,6 +933,7 @@ class PlanningActivity : AppCompatActivity() {
             if (!expandedSpotIds.add(spot.id)) expandedSpotIds.remove(spot.id)
             updateDisclosure()
         }
+        card.findViewById<MaterialButton>(R.id.spot_photos).setOnClickListener { openMapLink(ExternalMap.photos(spot)) }
         card.findViewById<MaterialButton>(R.id.spot_source).setOnClickListener {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(spot.sourceUrl))) }
             catch (_: ActivityNotFoundException) {
@@ -897,11 +945,15 @@ class PlanningActivity : AppCompatActivity() {
     private fun bindFavorite(button: MaterialButton, spot: LocalAttraction) {
         val kept = favorites.state.value?.spots
         val favorite = kept?.any { it.id == spot.id } == true
-        button.isEnabled = kept != null
+        button.isEnabled = isGuest || kept != null
         button.setIconResource(if (favorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border)
         button.contentDescription = getString(
             if (favorite) R.string.favorite_remove_for else R.string.favorite_add_for, spot.location.name)
         button.setOnClickListener {
+            if (isGuest) {
+                askToSignIn(R.string.favorites_guest) { pendingFavorite = SavedTripCodec.encodeSpot(spot) }
+                return@setOnClickListener
+            }
             favorites.set(accountId, spot, !favorite)
             // The card leaves the favourites list at once, so offer a way back from a mistaken tap.
             if (favorite && favoritesMode) Snackbar.make(findViewById(R.id.planning_insets),
@@ -970,9 +1022,11 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.route_detail_top).isVisible = detail
         findViewById<View>(R.id.route_detail_bottom).isVisible = detail
         findViewById<TextView>(R.id.route_title).isVisible = true
+        val backAt = route.backAt()?.let { TripClock.clock(it, requireNotNull(route.conditions.departureEpochSeconds)) }
         findViewById<TextView>(R.id.route_subtitle).text = if (detail)
             getString(R.string.route_detail_subtitle, route.stops.size, duration(route.totalMinutes))
-            else getString(R.string.route_subtitle, route.stops.count { !it.isRest })
+            else backAt?.let { getString(R.string.route_subtitle_back, route.stops.count { !it.isRest }, it) }
+                ?: getString(R.string.route_subtitle, route.stops.count { !it.isRest })
         findViewById<View>(R.id.delete_trip).visibility = if (savedMode && !editingSaved) View.VISIBLE else View.GONE
         findViewById<View>(R.id.rename_trip).visibility = if (canEdit) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.route_estimate_method).text = savedMethod ?: routeEstimateMethod(route)
@@ -981,7 +1035,7 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.route_summary).text =
             getString(R.string.travel_route_overview, route.stops.size, duration(route.totalMinutes))
         findViewById<TextView>(R.id.route_overview_details).text = buildString {
-            append(getString(R.string.travel_route_duration, duration(route.travelMinutes), duration(route.visitMinutes)))
+            append(getString(R.string.travel_route_duration, duration(route.travelMinutes + route.returnMinutes), duration(route.visitMinutes)))
             append("\n").append(getString(R.string.travel_route_known_admission, route.admissionTwd))
             route.conditions.transportCostTwd?.let {
                 append("\n").append(getString(R.string.transport_cost_reserved, it))
@@ -1026,8 +1080,10 @@ class PlanningActivity : AppCompatActivity() {
             isVisible = warnings.isNotEmpty()
         }
         findViewById<View>(R.id.route_navigation).setOnClickListener { showNavigationOptions(route, arrivals) }
-        findViewById<TextView>(R.id.route_return).setText(
-            if (legacyEstimate) R.string.v2_legacy_return else R.string.v2_outbound)
+        findViewById<TextView>(R.id.route_return).apply {
+            text = backAt?.let { getString(R.string.route_return, it, route.conditions.departure.name) }
+            isVisible = backAt != null
+        }
         findViewById<RouteMapView>(R.id.route_map).apply {
             onMarkerSelected = { indices ->
                 val sections = indices.map { index ->
@@ -1130,15 +1186,20 @@ class PlanningActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this).setMessage(R.string.v2_maps_mode)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                val link = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                try {
-                    startActivity(Intent(link).setPackage("com.google.android.apps.maps"))
-                } catch (_: ActivityNotFoundException) {
-                    try { startActivity(link) } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(this, R.string.route_external_map_unavailable, Toast.LENGTH_SHORT).show()
-                    }
-                }
+                openMapLink(url)
             }.show()
+    }
+
+    /** Google Maps when installed, otherwise the browser. */
+    private fun openMapLink(url: String) {
+        val link = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        try {
+            startActivity(Intent(link).setPackage("com.google.android.apps.maps"))
+        } catch (_: ActivityNotFoundException) {
+            try { startActivity(link) } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, R.string.route_external_map_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun renderRestArea(route: TripRoute, detail: Boolean) {
@@ -1184,6 +1245,10 @@ class PlanningActivity : AppCompatActivity() {
                 ?: getString(R.string.v2_date_missing))
             route.stops.forEachIndexed { index, spot ->
                 add(getString(R.string.v2_pass, index + 1, spot.location.name, spot.visitMinutes))
+            }
+            route.backAt()?.let {
+                add(getString(R.string.route_return,
+                    TripClock.clock(it, requireNotNull(route.conditions.departureEpochSeconds)), route.conditions.departure.name))
             }
             add(getString(R.string.v2_share_minutes, duration(route.totalMinutes)))
             add(getString(R.string.v2_share_budget, route.conditions.budgetTwd))
@@ -1243,6 +1308,7 @@ class PlanningActivity : AppCompatActivity() {
                 }
             }
         }
+        addAction(R.string.spot_photos) { openMapLink(ExternalMap.photos(spot)) }
         addAction(R.string.travel_open_stop_map) { openGoogleMaps(ExternalMap.navigate(spot.location)) }
         if (!canEdit) {
             menu.show()
@@ -1364,7 +1430,9 @@ class PlanningActivity : AppCompatActivity() {
         } ?:
             resolved(RoutePlanner.inOrder(snapshot.conditions, snapshot.stops))?.timings.orEmpty()
         showRoute(TripRoute(snapshot.conditions, snapshot.stops, estimate.straightDistanceKm,
-            estimate.travelMinutes, estimate.visitMinutes, estimate.admissionTwd, timings), estimate.methodDescription)
+            estimate.travelMinutes, estimate.visitMinutes, estimate.admissionTwd, timings,
+            if (legacyEstimate) 0 else TravelEstimate.returnMinutes(snapshot.conditions.departure, snapshot.stops)),
+            estimate.methodDescription)
     }
 
     private fun renderSavedState(state: SavedTripViewModel.State) {
@@ -1504,6 +1572,8 @@ class PlanningActivity : AppCompatActivity() {
             return
         }
         outState.putLong("draft_account", accountId)
+        outState.putBoolean("pending_save", pendingSave)
+        outState.putString("pending_favorite", pendingFavorite)
         outState.putLong("saved_detail", detailId)
         outState.putBoolean("draft_saved", savedInDraft)
         outState.putBoolean("v2_dirty", dirty)

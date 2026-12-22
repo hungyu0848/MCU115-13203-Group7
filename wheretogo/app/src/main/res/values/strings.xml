@@ -19,6 +19,7 @@
     <string name="go_login_action">返回登入</string>
     <string name="login">登入</string>
     <string name="register">註冊</string>
+    <string name="skip_sign_in">先不登入</string>
     <string name="go_register">還沒有帳號？立即註冊</string>
     <string name="go_login">已有帳號？返回登入</string>
     <string name="processing">處理中，請稍候</string>

@@ -9,7 +9,7 @@
     <string name="departure_hint">輸入地點搜尋出發地</string>
     <string name="departure_help">可選常用地點、搜尋北臺灣景點，或使用目前位置。</string>
     <string name="time_label">可用時間</string>
-    <string name="time_help">時間上限・含交通</string>
+    <string name="time_help">時間上限・含來回交通</string>
     <string name="time_two">2 小時</string>
     <string name="time_half">半天（約 4 小時）</string>
     <string name="time_day">一天（約 8 小時）</string>
@@ -61,6 +61,7 @@
     <string name="online_route_stop">%1$d　%2$s\n%3$s\n預設停留 %4$d 分鐘 · 入場費未確認</string>
     <string name="online_route_summary">%1$d 站 · 參觀順序\n交通粗估 %2$d 分鐘 + 停留 %3$d 分鐘\n合計約 %4$d 分鐘 · 已知入場費 NT$ %5$d／人（部分費用待確認）</string>
     <string name="estimate_note">景點依直線距離 × 1.5、平均 45 km/h 分別試算往返時間。預算涵蓋已知入場費和你填寫的交通預留額。多點行程的全程時間與費用會在安排順序時重新檢查。</string>
+    <string name="spot_photos">查看照片</string>
     <string name="source_link">查看官方資訊</string>
     <string name="browser_unavailable">找不到可開啟網頁的應用程式。</string>
     <string name="spot_summary">距離約 %1$.1f km · 停留 %2$d 分 · %3$s</string>
@@ -82,6 +83,9 @@
     <string name="mode_recommended">推薦景點</string>
     <string name="mode_favorites">我的收藏</string>
     <string name="favorites_empty">還沒有收藏的景點。在推薦景點按愛心，下次規劃就能直接選。</string>
+    <string name="favorites_guest">登入後就能收藏景點，下次規劃直接選。</string>
+    <string name="sign_in_to_save">登入後就能儲存行程，目前的規劃會保留。</string>
+    <string name="sign_in_or_register">登入／註冊</string>
     <string name="favorites_no_match">收藏裡沒有符合關鍵字的景點。</string>
     <string name="favorite_add_for">收藏%1$s</string>
     <string name="favorite_remove_for">取消收藏%1$s</string>

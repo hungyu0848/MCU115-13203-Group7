@@ -16,9 +16,7 @@
     <string name="v2_catalog_fallback">離線目錄暫時無法使用，目前顯示常用景點。</string>
     <string name="v2_hours_unknown">營業時間未確認</string>
     <string name="v2_similar">依距離、偏好、可用時間與已知費用排序</string>
-    <string name="v2_outbound">不含返程時間</string>
-    <string name="v2_legacy_return">舊行程原始估算包含返程，編輯後將改用 V2.0 的單向時間。</string>
-    <string name="v2_arrival">%1$s–%2$s</string>
+    <string name="v2_arrival">約 %1$s–%2$s</string>
     <string name="v2_warning_time">超出可用時間約 %1$s</string>
     <string name="v2_warning_budget">已知及自行估算的費用超過預算 NT$ %1$d／人</string>
     <string name="v2_warning_closed">%1$s當天這個時間沒有開放，建議換一站或改時間。</string>
@@ -31,7 +29,7 @@
     <string name="v2_share">分享行程文字</string>
     <string name="v2_share_preview">行程分享預覽</string>
     <string name="v2_share_unavailable">目前無法開啟 Android 分享面板。</string>
-    <string name="v2_share_minutes">預估全程 %1$s（不含返程時間）</string>
+    <string name="v2_share_minutes">預估全程 %1$s（含回程）</string>
     <string name="v2_share_budget">每人預算 NT$ %1$d</string>
     <string name="v2_name_default">我的機車行程</string>
     <string name="v2_name_invalid">請輸入 1 至 80 字的行程名稱。</string>

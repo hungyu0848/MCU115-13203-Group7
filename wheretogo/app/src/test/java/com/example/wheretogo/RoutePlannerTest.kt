@@ -21,7 +21,9 @@ class RoutePlannerTest {
         val outbound = PlanningCatalog.distanceKm(origin, route.stops.first().location) +
             route.stops.zipWithNext().sumOf { (a, b) -> PlanningCatalog.distanceKm(a.location, b.location) }
         assertEquals(outbound, route.straightDistanceKm, 0.000001)
-        assertEquals(route.travelMinutes + 180, route.totalMinutes)
+        assertEquals(TravelEstimate.minutes(PlanningCatalog.distanceKm(route.stops.last().location, origin)), route.returnMinutes)
+        assertTrue(route.returnMinutes > 0)
+        assertEquals(route.travelMinutes + 180 + route.returnMinutes, route.totalMinutes)
         assertEquals(selected, PlanningCatalog.attractions.reversed())
     }
 
@@ -55,7 +57,7 @@ class RoutePlannerTest {
     @Test fun exactLimitsAreAllowedAndInvalidStopMetadataFailsFast() {
         val stop = PlanningCatalog.attractions.first()
         val travel = TravelEstimate.minutes(PlanningCatalog.distanceKm(origin, stop.location))
-        val exact = stop.copy(visitMinutes = (480 - travel).toInt(), admissionTwd = 500, feeKnown = true)
+        val exact = stop.copy(visitMinutes = (480 - travel * 2).toInt(), admissionTwd = 500, feeKnown = true)
         val result = RoutePlanner.arrange(conditions(), listOf(exact)) as RouteResult.Ready
         assertEquals(480L, result.route.totalMinutes)
         assertEquals(500L, result.route.admissionTwd)

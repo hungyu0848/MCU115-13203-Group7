@@ -18,6 +18,8 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.textfield.TextInputEditText
 import org.junit.Assert.assertEquals
@@ -37,24 +39,9 @@ class SprintFlowTest {
         val password = "Qa_" + UUID.randomUUID()
         val spot = PlanningCatalog.attractions.first()
         ActivityScenario.launch(MainActivity::class.java).use { home ->
-            await(home, "sign-in form") { it.visible(R.id.submit) && it.findViewById<View>(R.id.submit).isEnabled }
-            home.onActivity { it.findViewById<View>(R.id.switch_page).performClick() }
-            home.onActivity {
-                it.enter(R.id.account, account)
-                it.enter(R.id.password, password)
-                it.enter(R.id.confirmation, password)
-                it.findViewById<View>(R.id.submit).performClick()
+            await(home, "guest home page") {
+                it.visible(R.id.start_planning) && it.findViewById<View>(R.id.start_planning).isEnabled
             }
-            awaitAuth(home, "registration") { it.hasText(R.id.message, R.string.registration_success) }
-            home.onActivity {
-                it.enter(R.id.account, account)
-                it.enter(R.id.password, password)
-                it.findViewById<View>(R.id.submit).performClick()
-            }
-            awaitAuth(home, "login") { it.visible(R.id.my_trips) }
-            home.recreate()
-            await(home, "restored session") { it.visible(R.id.my_trips) }
-            home.onActivity { assertTrue(it.findViewById<View>(R.id.nav_home).isSelected) }
         }
         ActivityScenario.launch(PlanningActivity::class.java).use { planning ->
             planning.chooseDeparture()
@@ -85,9 +72,32 @@ class SprintFlowTest {
             planning.onActivity { activity ->
                 activity.findViewById<View>(R.id.route_details).performClick()
                 assertTrue(activity.visible(R.id.save_trip))
+                assertTrue(activity.visible(R.id.route_return))
                 activity.findViewById<View>(R.id.save_trip).performClick()
             }
+            // A guest is asked to sign in; the plan stays and is saved afterwards.
+            onView(withText(R.string.sign_in_or_register)).inRoot(isDialog()).perform(click())
+            awaitSignIn("sign-in form") { it.visible(R.id.submit) && it.findViewById<View>(R.id.submit).isEnabled }
+            onSignIn { it.findViewById<View>(R.id.switch_page).performClick() }
+            onSignIn {
+                it.enter(R.id.account, account)
+                it.enter(R.id.password, password)
+                it.enter(R.id.confirmation, password)
+                it.findViewById<View>(R.id.submit).performClick()
+            }
+            awaitSignIn("registration") { it.hasText(R.id.message, R.string.registration_success) }
+            onSignIn {
+                it.enter(R.id.account, account)
+                it.enter(R.id.password, password)
+                it.findViewById<View>(R.id.submit).performClick()
+            }
+            await(planning, "login", timeoutMillis = 90_000) { SavedTripViewModel.activeAccountId(it) > 0 }
             await(planning, "saved trip confirmation") { it.hasText(R.id.trip_save_status, R.string.trip_saved) }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { home ->
+            home.recreate()
+            await(home, "restored session with the saved trip") { it.visible(R.id.home_recent_trips) }
+            home.onActivity { assertTrue(it.findViewById<View>(R.id.nav_home).isSelected) }
         }
         val saved = Intent(context, PlanningActivity::class.java).putExtra(PlanningActivity.EXTRA_SAVED_TRIPS, true)
         ActivityScenario.launch<PlanningActivity>(saved).use { trips ->
@@ -139,21 +149,35 @@ class SprintFlowTest {
     private fun AppCompatActivity.hasText(id: Int, text: Int, vararg args: Any) =
         findViewById<TextView>(id)?.text?.toString() == getString(text, *args)
 
-    private fun awaitAuth(scenario: ActivityScenario<MainActivity>, operation: String, check: (MainActivity) -> Boolean) {
+    /** The sign-in screen that planning opened on top of itself. */
+    private fun onSignIn(action: (MainActivity) -> Unit): Boolean {
+        var found = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>().firstOrNull()?.let { action(it); found = true }
+        }
+        return found
+    }
+
+    private fun awaitSignIn(operation: String, check: (MainActivity) -> Boolean) {
         val started = SystemClock.elapsedRealtime()
         // Authentication on the QA emulator can exceed the ordinary UI timeout.
-        await(scenario, operation, timeoutMillis = 90_000) { activity ->
-            val status = activity.findViewById<TextView>(R.id.message)
-            if (check(activity)) {
-                Log.i("SprintFlowTest", "$operation completed in ${SystemClock.elapsedRealtime() - started} ms")
-                true
-            } else {
-                if (status?.isShown == true && !status.text.isNullOrBlank()) {
-                    throw AssertionError("$operation returned an error: ${status.text}")
-                }
-                false
+        do {
+            var ready = false
+            var error: String? = null
+            onSignIn { activity ->
+                ready = check(activity)
+                val status = activity.findViewById<TextView>(R.id.message)
+                if (!ready && status?.isShown == true && !status.text.isNullOrBlank()) error = status.text.toString()
             }
-        }
+            if (ready) {
+                Log.i("SprintFlowTest", "$operation completed in ${SystemClock.elapsedRealtime() - started} ms")
+                return
+            }
+            error?.let { throw AssertionError("$operation returned an error: $it") }
+            SystemClock.sleep(75)
+        } while (SystemClock.elapsedRealtime() - started < 90_000)
+        throw AssertionError("Timed out waiting for $operation")
     }
 
     private fun <A : AppCompatActivity> await(

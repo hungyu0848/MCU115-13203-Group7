@@ -67,9 +67,9 @@ object PlanningCatalog {
         return 6371.0 * 2 * asin(sqrt(h.coerceIn(0.0, 1.0)))
     }
 
-    // A transparent screening estimate, not a road routing engine or travel-time guarantee.
+    // There and back plus the visit: a transparent screening estimate, not a road routing engine or travel-time guarantee.
     fun estimatedVisitMinutes(origin: Departure, spot: LocalAttraction): Long =
-        TravelEstimate.minutes(distanceKm(origin, spot.location)) + spot.visitMinutes
+        TravelEstimate.minutes(distanceKm(origin, spot.location)) * 2 + spot.visitMinutes
 
     private const val DISTANCE_WEIGHT = .35
     private const val PREFERENCE_WEIGHT = .30
@@ -82,7 +82,7 @@ object PlanningCatalog {
         catalogue.asSequence().filter { matches(it, query) }.mapNotNull { spot ->
             val distance = distanceKm(conditions.departure, spot.location)
             val travel = TravelEstimate.minutes(distance)
-            val total = travel + spot.visitMinutes
+            val total = travel * 2 + spot.visitMinutes
             val timeLimit = conditions.availableTime.minutes
             val budget = conditions.admissionBudgetTwd
             val preference = if (conditions.preferences.isEmpty()) 1.0 else
@@ -90,7 +90,7 @@ object PlanningCatalog {
             if (distance <= .05 || budget < 0 || (spot.feeKnown && spot.admissionTwd > budget) ||
                 total > timeLimit || preference == 0.0 ||
                 conditions.departureEpochSeconds?.let { leaving ->
-                    TripClock.opensDuring(spot, leaving + travel * 60, leaving + (timeLimit - spot.visitMinutes) * 60L)
+                    TripClock.opensDuring(spot, leaving + travel * 60, leaving + (timeLimit - spot.visitMinutes - travel) * 60L)
                 } == false) return@mapNotNull null
             // Distance counts in kilometres, not as a share of the time available, so a long
             // day still favours nearby spots instead of ranking a 40 km trip like a 5 km one.

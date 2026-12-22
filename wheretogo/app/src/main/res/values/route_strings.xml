@@ -14,11 +14,11 @@
     <string name="route_order_label">建議參觀順序</string>
     <string name="route_start">0　%1$s（出發地）</string>
     <string name="route_stop">%1$d　%2$s\n%3$s\n建議停留 %4$d 分鐘 · 基本入場 NT$ %5$d</string>
-    <string name="route_return">↩ 返回 %1$s（已計入交通時間）</string>
+    <string name="route_return">約 %1$s 回到%2$s</string>
     <string name="route_external_map_note">選擇景點後會開啟外部地圖，可在地圖 App 或瀏覽器中查看導航資訊。</string>
     <string name="route_open_external_map">在外部地圖開啟：%1$s</string>
     <string name="route_external_map_unavailable">找不到可開啟地圖的 App。</string>
-    <string name="route_estimate_note">每段交通以直線距離 × 1.5、平均 45 km/h 粗估，不含返程、停車與壅塞。停留包含休息點。費用涵蓋已知入場費與填寫的交通、餐飲預估金額。營業時間與實際費用以官方公告為準。</string>
+    <string name="route_estimate_note">每段交通以直線距離 × 1.5、平均 45 km/h 粗估，另計回程，不含停車與壅塞。停留包含休息點。費用涵蓋已知入場費與填寫的交通、餐飲預估金額。營業時間與實際費用以官方公告為準。</string>
     <string name="rest_suggestion">休息建議 · %1$s\n建議休息 %2$d 分鐘，加入後全程約 %3$s。</string>
     <string name="rest_included">已安排休息 · %1$s</string>
     <string name="rest_add">加入休息點</string>
@@ -33,6 +33,7 @@
     <string name="map_retry">重試地圖</string>
     <string name="osm_copyright">© OpenStreetMap contributors · 授權資訊</string>
     <string name="map_chip">景點位置・非導航路線</string>
+    <string name="route_subtitle_back">%1$d 個景點・約 %2$s 回到出發地</string>
     <string name="route_subtitle">%1$d 個景點・建議參觀順序</string>
     <string name="route_detail_subtitle">%1$d 個景點・約 %2$s</string>
     <string name="route_details">查看行程詳情</string>

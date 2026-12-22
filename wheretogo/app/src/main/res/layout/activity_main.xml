@@ -152,6 +152,15 @@
                 android:layout_marginTop="@dimen/travel_space_small"
                 android:minHeight="@dimen/travel_touch_target"
                 android:text="@string/go_register" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/skip_sign_in"
+                style="@style/Widget.WhereToGo.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/travel_touch_target"
+                android:text="@string/skip_sign_in"
+                android:textColor="@color/travel_secondary_text" />
         </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

@@ -9,6 +9,7 @@ import com.example.wheretogo.ProjectRecords
 import java.util.concurrent.Executors
 
 enum class AuthPage { LOGIN, REGISTER, SESSION }
+/** The home page is open to guests: SESSION without an account means nobody is signed in. */
 data class AuthState(
     val page: AuthPage = AuthPage.LOGIN,
     val busy: Boolean = false,
@@ -21,27 +22,40 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     private val database = AccountDatabaseCandidateV2.get(application)
     private val repository = AccountRepository(database.accounts())
     private val session = application.getSharedPreferences("auth_session", Application.MODE_PRIVATE)
-    private val mutableState = MutableLiveData(AuthState(busy = true))
+    private val mutableState = MutableLiveData(AuthState(AuthPage.SESSION, busy = true))
     val state: LiveData<AuthState> = mutableState
 
     init {
         executor.execute {
-            try {
-                val id = session.getLong("account_id", -1L)
-                val account = if (id > 0) database.accounts().findById(id) else null
-                if (account == null) {
-                    check(session.edit().clear().commit())
-                    mutableState.postValue(AuthState())
-                } else mutableState.postValue(AuthState(AuthPage.SESSION, account = account.account))
+            mutableState.postValue(try {
+                AuthState(AuthPage.SESSION, account = storedAccount())
             } catch (_: Exception) {
-                mutableState.postValue(AuthState(message = R.string.error_storage))
-            }
+                AuthState(AuthPage.SESSION, message = R.string.error_storage)
+            })
+        }
+    }
+
+    private fun storedAccount(): String? {
+        val id = session.getLong("account_id", -1L)
+        val account = if (id > 0) database.accounts().findById(id) else null
+        // Only a leftover of a removed account; a guest has nothing to clear.
+        if (id > 0 && account == null) check(session.edit().clear().commit())
+        return account?.account
+    }
+
+    /** Picks up a sign-in that happened on another screen. */
+    fun refresh() {
+        val current = mutableState.value ?: return
+        if (current.busy || current.page != AuthPage.SESSION) return
+        executor.execute {
+            val account = runCatching { storedAccount() }.getOrElse { return@execute }
+            if (account != current.account) mutableState.postValue(AuthState(AuthPage.SESSION, account = account))
         }
     }
 
     fun navigate(page: AuthPage) {
         val current = mutableState.value ?: return
-        if (!current.busy && current.page != AuthPage.SESSION && page != AuthPage.SESSION) {
+        if (!current.busy && current.account == null && page != AuthPage.SESSION) {
             mutableState.value = AuthState(page)
         }
     }
@@ -97,7 +111,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val next = try {
                 check(session.edit().clear().commit())
                 ProjectRecords.usage(getApplication(), "logout")
-                AuthState()
+                AuthState(AuthPage.SESSION)
             } catch (_: Exception) { current.copy(message = R.string.error_storage) }
             mutableState.postValue(next)
         }

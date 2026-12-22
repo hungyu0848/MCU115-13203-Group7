@@ -14,7 +14,9 @@ internal fun LinearLayout.showTripCards(
         val title = trip.title.ifBlank { context.getString(R.string.v2_name_default) }
         val date = trip.conditions.departureEpochSeconds?.let(TripClock::format)
             ?: context.getString(R.string.travel_date_missing)
-        val total = context.duration(trip.estimate.travelMinutes + trip.estimate.visitMinutes)
+        val total = context.duration(trip.estimate.travelMinutes + trip.estimate.visitMinutes +
+            // Older trips already count the way back.
+            if (trip.outboundOnly) TravelEstimate.returnMinutes(trip.conditions.departure, trip.stops) else 0)
         val row = inflater.inflate(R.layout.item_saved_trip, this, false)
         row.findViewById<TextView>(R.id.trip_card_title).text = title
         row.findViewById<TextView>(R.id.trip_card_place).text =

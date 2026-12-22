@@ -87,12 +87,16 @@ internal class FavoriteSpotsViewModel(application: Application) : AndroidViewMod
 
     /** Shows the change at once; if storing it fails, goes back to what is really stored. */
     fun set(accountId: Long, spot: LocalAttraction, favorite: Boolean) {
-        val before = mutableState.value?.spots ?: return
-        val others = before.filterNot { it.id == spot.id }
-        mutableState.value = State(if (favorite) others + spot else others)
+        val before = mutableState.value?.spots
+        val others = before?.filterNot { it.id == spot.id }
+        // Not read yet right after signing in: the stored list is posted below instead.
+        if (others != null) mutableState.value = State(if (favorite) others + spot else others)
         ProjectRecords.usage(getApplication(), if (favorite) "add_favorite" else "remove_favorite")
         executor.execute {
-            try { storage.set(accountId, spot, favorite) } catch (_: Exception) {
+            try {
+                storage.set(accountId, spot, favorite)
+                if (before == null) mutableState.postValue(State(storage.list(accountId)))
+            } catch (_: Exception) {
                 mutableState.postValue(State(runCatching { storage.list(accountId) }.getOrDefault(before), failed = true))
             }
         }

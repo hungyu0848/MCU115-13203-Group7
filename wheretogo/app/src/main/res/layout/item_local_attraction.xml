@@ -71,11 +71,24 @@
             android:textAppearance="@style/TextAppearance.WhereToGo.Supporting"
             android:textColor="@color/travel_spot_foreground" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/spot_source"
-            style="@style/Widget.WhereToGo.Button.Text"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/source_link" />
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/spot_photos"
+                style="@style/Widget.WhereToGo.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/spot_photos" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/spot_source"
+                style="@style/Widget.WhereToGo.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/source_link" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

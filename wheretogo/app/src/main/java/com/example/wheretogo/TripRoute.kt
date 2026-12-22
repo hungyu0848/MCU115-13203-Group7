@@ -10,6 +10,10 @@ object TravelEstimate {
         require(straightDistanceKm.isFinite() && straightDistanceKm >= 0)
         return ceil(straightDistanceKm * DISTANCE_FACTOR * 60 / AVERAGE_KMH).toLong()
     }
+
+    /** The ride from the last stop back to the departure. */
+    fun returnMinutes(departure: Departure, stops: List<LocalAttraction>): Long =
+        stops.lastOrNull()?.let { minutes(PlanningCatalog.distanceKm(it.location, departure)) } ?: 0
 }
 
 data class TripRoute(
@@ -19,11 +23,14 @@ data class TripRoute(
     val travelMinutes: Long,
     val visitMinutes: Long,
     val admissionTwd: Long,
-    val timings: List<StopTiming> = emptyList()
+    val timings: List<StopTiming> = emptyList(),
+    // Not part of travelMinutes. Zero for old saved trips, whose travel time already includes it.
+    val returnMinutes: Long = TravelEstimate.returnMinutes(conditions.departure, stops)
 ) {
-    val totalMinutes: Long get() = travelMinutes + visitMinutes
+    val totalMinutes: Long get() = travelMinutes + visitMinutes + returnMinutes
     val knownCostTwd: Long get() = admissionTwd + conditions.fixedCostTwd
     fun arrivals(): List<Long> = conditions.departureEpochSeconds?.let { ItineraryTiming.arrivalTimes(it, timings) }.orEmpty()
+    fun backAt(): Long? = conditions.departureEpochSeconds?.plus(totalMinutes * 60)
 }
 
 sealed class RouteResult {
@@ -89,7 +96,8 @@ object RoutePlanner {
                 val km = PlanningCatalog.distanceKm(origin, spot.location)
                 if (km >= bestDistance) continue
                 val travel = TravelEstimate.minutes(km)
-                if (elapsed + travel + spot.visitMinutes > conditions.availableTime.minutes ||
+                if (elapsed + travel + spot.visitMinutes +
+                    TravelEstimate.returnMinutes(conditions.departure, listOf(spot)) > conditions.availableTime.minutes ||
                     TripClock.isOpen(spot, conditions.departureEpochSeconds?.plus((elapsed + travel) * 60)) == false) continue
                 bestIndex = index
                 bestDistance = km

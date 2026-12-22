@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.view.accessibility.AccessibilityManager
@@ -40,10 +41,19 @@ class MainActivity : AppCompatActivity() {
         if (result.resultCode == RESULT_OK) model.logout()
     }
 
+    /** Set when this screen was opened only to sign in; it closes with a result afterwards. */
+    private val signInOnly by lazy { intent.getBooleanExtra(EXTRA_SIGN_IN, false) }
+    private var shownAccount: String? = null
+    private var afterSignIn = 0
+    private val signInResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != RESULT_OK) afterSignIn = 0
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableTravelEdgeToEdge()
         model = ViewModelProvider(this)[AuthViewModel::class.java]
+        afterSignIn = savedInstanceState?.getInt("after_sign_in") ?: 0
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val state = model.state.value ?: return
@@ -61,7 +71,21 @@ class MainActivity : AppCompatActivity() {
         openRequestedProfile()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("after_sign_in", afterSignIn)
+    }
+
     private fun render(state: AuthState) {
+        if (signInOnly && state.page == AuthPage.SESSION) {
+            if (state.busy) return
+            if (state.account == null) model.navigate(AuthPage.LOGIN)
+            else {
+                setResult(RESULT_OK)
+                finish()
+            }
+            return
+        }
         if (shownPage != state.page) {
             shownPage = state.page
             pendingHomeHeading = null
@@ -105,9 +129,18 @@ class MainActivity : AppCompatActivity() {
             findViewById<View>(R.id.start_planning).isEnabled = !state.busy
             findViewById<View>(R.id.my_trips).isEnabled = !state.busy
             findViewById<View>(R.id.open_profile).isEnabled = !state.busy
+            if (!state.busy && shownAccount != state.account) {
+                shownAccount = state.account
+                recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
+                recentTrips.state.value?.let(::renderRecentTrips)
+            }
+            if (!state.busy && state.account != null) when (afterSignIn.also { afterSignIn = 0 }) {
+                R.id.my_trips -> openTrips()
+                R.id.open_profile -> openProfile()
+            }
             openRequestedProfile()
         } else {
-            listOf(R.id.account, R.id.password, R.id.confirmation, R.id.submit, R.id.switch_page).forEach {
+            listOf(R.id.account, R.id.password, R.id.confirmation, R.id.submit, R.id.switch_page, R.id.skip_sign_in).forEach {
                 findViewById<View>(it).isEnabled = !state.busy
             }
             findViewById<TextInputLayout>(R.id.password_layout).isEnabled = !state.busy
@@ -118,15 +151,29 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         usage.resume()
-        if (shownPage == AuthPage.SESSION) recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
+        if (shownPage == AuthPage.SESSION) {
+            recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
+            model.refresh()
+        }
     }
 
     /** Shows the latest saved trip under the "我的行程" row; nothing when there are none. */
     private fun renderRecentTrips(state: SavedTripViewModel.State) {
         val list = findViewById<android.widget.LinearLayout>(R.id.home_recent_trips) ?: return
-        val records = state.records.orEmpty().take(1)
+        val records = ownTrips(state).take(1)
         list.visibility = if (records.isEmpty()) View.GONE else View.VISIBLE
         list.showTripCards(records, !state.busy) { id -> openTrips(id) }
+    }
+
+    /** Never shows another account's trips, or any to a guest. */
+    private fun ownTrips(state: SavedTripViewModel.State?): List<SavedTripRecord> {
+        val active = SavedTripViewModel.activeAccountId(this)
+        return state?.records.orEmpty().filter { it.accountId == active }
+    }
+
+    private fun signInFor(destination: Int) {
+        afterSignIn = destination
+        signInResult.launch(signInIntent(this))
     }
 
     override fun onPause() {
@@ -166,7 +213,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Opens the weather page on the latest saved trip's first stop when there is one. */
     private fun openWeather() {
-        val target = recentTrips.state.value?.records?.firstOrNull()?.snapshot?.stops?.firstOrNull { !it.isRest }?.location
+        val target = ownTrips(recentTrips.state.value).firstOrNull()?.snapshot?.stops?.firstOrNull { !it.isRest }?.location
         val intent = Intent(this, WeatherActivity::class.java)
         if (target != null) intent.putExtra(WeatherActivity.EXTRA_NAME, target.name)
             .putExtra(WeatherActivity.EXTRA_LATITUDE, target.latitude)
@@ -175,7 +222,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openTrips(tripId: Long = 0) {
-        if (model.state.value?.busy == true) return
+        val state = model.state.value
+        if (state?.busy == true) return
+        if (state?.account == null) {
+            signInFor(R.id.my_trips)
+            return
+        }
         startActivity(Intent(this, PlanningActivity::class.java)
             .putExtra(PlanningActivity.EXTRA_SAVED_TRIPS, true)
             .putExtra(PlanningActivity.EXTRA_TRIP_ID, tripId))
@@ -183,13 +235,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun openRequestedProfile() {
         val state = model.state.value ?: return
-        if (state.page != AuthPage.SESSION || state.busy ||
+        if (state.page != AuthPage.SESSION || state.busy || state.account == null ||
             !intent.getBooleanExtra(EXTRA_OPEN_PROFILE, false)) return
         intent.removeExtra(EXTRA_OPEN_PROFILE)
         openProfile()
     }
 
     private fun openProfile() {
+        if (model.state.value?.account == null) {
+            signInFor(R.id.open_profile)
+            return
+        }
         profileResult.launch(Intent(this, ProfileActivity::class.java)
             .putExtra(ProfileActivity.EXTRA_ACCOUNT, model.state.value?.account)
             .putExtra(ProfileActivity.EXTRA_ACCOUNT_ID, SavedTripViewModel.activeAccountId(this)))
@@ -197,6 +253,11 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         internal const val EXTRA_OPEN_PROFILE = "open_profile_tab"
+        private const val EXTRA_SIGN_IN = "sign_in_only"
+
+        /** Finishes with RESULT_OK once someone is signed in. */
+        internal fun signInIntent(context: Context) =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_SIGN_IN, true)
     }
 
     private fun configureForm(page: AuthPage) {
@@ -248,6 +309,7 @@ class MainActivity : AppCompatActivity() {
                 model.submit(account, secret, repeated)
             }
         }
+        findViewById<View>(R.id.skip_sign_in).setOnClickListener { finish() }
         findViewById<MaterialButton>(R.id.switch_page).apply {
             val prefix = getString(if (register) R.string.go_login_prefix else R.string.go_register_prefix)
             val action = getString(if (register) R.string.go_login_action else R.string.go_register_action)

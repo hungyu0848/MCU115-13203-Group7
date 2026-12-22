@@ -75,10 +75,6 @@ class WeatherActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (SavedTripViewModel.activeAccountId(this) <= 0) {
-            finish()
-            return
-        }
         enableTravelEdgeToEdge()
         setContentView(R.layout.activity_weather)
         findViewById<View>(R.id.weather_page).applyTravelInsets()
