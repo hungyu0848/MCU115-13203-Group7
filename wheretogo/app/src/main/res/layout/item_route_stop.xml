@@ -1,40 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:minHeight="@dimen/travel_touch_target"
-    android:orientation="horizontal"
-    android:paddingTop="@dimen/travel_space_small"
-    android:paddingBottom="@dimen/travel_space_small">
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
 
-    <TextView android:id="@+id/route_stop_badge"
-        android:layout_width="40dp" android:layout_height="40dp"
-        android:layout_gravity="top"
-        android:background="@drawable/travel_badge" android:gravity="center"
-        android:importantForAccessibility="no"
-        android:textColor="@color/travel_primary" android:textSize="15sp" android:textStyle="bold" />
+    <include android:id="@+id/route_stop_leg" layout="@layout/item_route_leg" android:visibility="gone" />
 
-    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_weight="1" android:layout_marginStart="@dimen/travel_space_medium"
-        android:minHeight="40dp" android:gravity="center_vertical" android:orientation="vertical">
-        <TextView android:id="@+id/route_stop_title"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textStyle="bold"
-            android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
-        <TextView android:id="@+id/route_stop_details"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/travel_space_xsmall" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:minHeight="@dimen/travel_touch_target" android:orientation="horizontal">
+
+        <FrameLayout android:layout_width="40dp" android:layout_height="match_parent">
+            <View android:id="@+id/route_stop_line" android:layout_width="2dp" android:layout_height="match_parent"
+                android:layout_gravity="center_horizontal" android:background="@color/travel_outline" android:visibility="gone" />
+            <TextView android:id="@+id/route_stop_badge"
+                android:layout_width="40dp" android:layout_height="40dp" android:layout_marginTop="@dimen/travel_space_small"
+                android:background="@drawable/travel_badge" android:gravity="center" android:importantForAccessibility="no"
+                android:textColor="@color/travel_primary" android:textSize="15sp" android:textStyle="bold" />
+        </FrameLayout>
+
+        <LinearLayout android:id="@+id/route_stop_card" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginStart="12dp" android:gravity="center_vertical" android:orientation="horizontal">
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginTop="@dimen/travel_space_small" android:layout_marginBottom="@dimen/travel_space_small"
+                android:gravity="center_vertical" android:minHeight="40dp" android:orientation="vertical">
+                <TextView android:id="@+id/route_stop_time" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.WhereToGo.Accent" android:visibility="gone" />
+                <TextView android:id="@+id/route_stop_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textAppearance="@style/TextAppearance.WhereToGo.Item" android:textStyle="bold" />
+                <LinearLayout android:id="@+id/route_stop_chips" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/travel_space_small" android:orientation="horizontal" android:visibility="gone">
+                    <TextView android:id="@+id/route_stop_stay" style="@style/Widget.WhereToGo.Tag"
+                        android:background="@drawable/travel_chip_muted" />
+                    <TextView android:id="@+id/route_stop_fee" style="@style/Widget.WhereToGo.Tag"
+                        android:layout_marginStart="@dimen/travel_space_small" />
+                </LinearLayout>
+                <TextView android:id="@+id/route_stop_details" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/travel_space_small" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/route_stop_tag" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/departure_label" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton android:id="@+id/route_stop_actions"
+                style="@style/Widget.WhereToGo.Button.Icon"
+                android:layout_width="@dimen/travel_touch_target" android:layout_height="@dimen/travel_touch_target"
+                app:icon="@drawable/ic_stop_actions" />
+        </LinearLayout>
     </LinearLayout>
-
-    <TextView android:id="@+id/route_stop_tag"
-        android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:visibility="gone" android:text="@string/departure_label"
-        android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
-
-    <com.google.android.material.button.MaterialButton android:id="@+id/route_stop_actions"
-        style="@style/Widget.WhereToGo.Button.Icon"
-        android:layout_width="@dimen/travel_touch_target" android:layout_height="@dimen/travel_touch_target"
-        app:icon="@drawable/ic_stop_actions" />
 </LinearLayout>

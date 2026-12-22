@@ -2,7 +2,6 @@ package com.example.wheretogo
 
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -30,9 +29,11 @@ internal object TripClock {
         return (parsed.time / 1000).takeIf { position.index == value.length && it in 0L..253402271999L }
     }
 
-    /** Reviewed windows when the catalogue has them, otherwise what the official text clearly says. */
-    private fun windows(spot: LocalAttraction): List<OpeningWindow> =
-        spot.details?.let { it.windows.ifEmpty { OpeningHours.parse(it.hours) } }.orEmpty()
+    // Taiwan keeps UTC+8 all year, so plain arithmetic replaces a Calendar per check.
+    private const val UTC_OFFSET = 8 * 3600L
+    private fun minuteOfDay(epochSeconds: Long) = (Math.floorMod(epochSeconds + UTC_OFFSET, 86_400L) / 60).toInt()
+    /** Monday is 0; 1970-01-01 was a Thursday. */
+    private fun weekday(epochSeconds: Long) = Math.floorMod(Math.floorDiv(epochSeconds + UTC_OFFSET, 86_400L) + 3, 7L).toInt()
 
     sealed class Visit {
         object Closed : Visit()
@@ -44,27 +45,34 @@ internal object TripClock {
     fun visit(spot: LocalAttraction, arrival: Long?): Visit? {
         val open = isOpen(spot, arrival) ?: return null
         requireNotNull(arrival)
-        val date = Calendar.getInstance(zone).apply { timeInMillis = arrival * 1000 }
-        val today = 1 shl (date.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        val minute = date.get(Calendar.HOUR_OF_DAY) * 60 + date.get(Calendar.MINUTE)
-        if (!open) return windows(spot).filter { it.days and today != 0 && it.start > minute }
+        val today = 1 shl weekday(arrival)
+        val minute = minuteOfDay(arrival)
+        if (!open) return spot.openingWindows.filter { it.days and today != 0 && it.start > minute }
             .minOfOrNull { it.start }?.let(Visit::OpensLater) ?: Visit.Closed
         val leaving = arrival + spot.visitMinutes * 60L
         if (spot.visitMinutes == 0 || isOpen(spot, leaving - 60) != false) return null
-        return windows(spot).filter { it.start <= it.end && it.days and today != 0 && minute in it.start until it.end }
+        return spot.openingWindows.filter { it.start <= it.end && it.days and today != 0 && minute in it.start until it.end }
             .maxOfOrNull { it.end }?.let(Visit::ClosesEarly)
     }
 
     /** False only when the known hours leave no open moment between [from] and [to]. */
     fun opensDuring(spot: LocalAttraction, from: Long, to: Long): Boolean =
-        windows(spot).isEmpty() || (from..maxOf(from, to) step 15 * 60L).any { isOpen(spot, it) == true }
+        spot.openingWindows.isEmpty() || (from..maxOf(from, to) step 15 * 60L).any { isOpen(spot, it) == true }
+
+    /** Opening times on the day of [arrival], or null when unknown. A whole day gives an empty list. */
+    fun hoursOn(spot: LocalAttraction, arrival: Long): List<String>? {
+        val today = spot.openingWindows.filter { it.days and (1 shl weekday(arrival)) != 0 }
+        if (today.isEmpty()) return null
+        if (today.any { it.start == 0 && it.end == 1440 }) return emptyList()
+        fun clock(minute: Int) = "%02d:%02d".format(Locale.ROOT, minute / 60, minute % 60)
+        return today.sortedBy { it.start }.map { clock(it.start) + "–" + clock(it.end) }
+    }
 
     fun isOpen(spot: LocalAttraction, epochSeconds: Long?): Boolean? {
-        val windows = windows(spot)
+        val windows = spot.openingWindows
         if (windows.isEmpty() || epochSeconds == null) return null
-        val date = Calendar.getInstance(zone).apply { timeInMillis = epochSeconds * 1000 }
-        val day = (date.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        val minute = date.get(Calendar.HOUR_OF_DAY) * 60 + date.get(Calendar.MINUTE)
+        val day = weekday(epochSeconds)
+        val minute = minuteOfDay(epochSeconds)
         val today = 1 shl day
         val yesterday = 1 shl ((day + 6) % 7)
         return windows.any { window ->

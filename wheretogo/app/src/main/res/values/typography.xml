@@ -23,4 +23,7 @@
         <item name="android:textColor">@color/travel_primary</item>
     </style>
     <style name="TextAppearance.WhereToGo.Caption" parent="TextAppearance.Material3.LabelMedium" />
+    <style name="TextAppearance.WhereToGo.Clock" parent="TextAppearance.WhereToGo.Title">
+        <item name="android:textSize">28sp</item>
+    </style>
 </resources>

@@ -65,8 +65,9 @@
     <string name="source_link">查看官方資訊</string>
     <string name="browser_unavailable">找不到可開啟網頁的應用程式。</string>
     <string name="spot_summary">距離約 %1$.1f km · 停留 %2$d 分 · %3$s</string>
-    <string name="spot_fee">NT$ %1$d</string>
+    <string name="spot_fee">NT$&#160;%1$d</string>
     <string name="spot_fee_unknown">入場費未知</string>
+    <string name="spot_fee_note">票價說明：%1$s</string>
     <string name="spot_more">詳情</string>
     <string name="spot_less">收起</string>
     <string name="spot_more_for">查看%1$s的詳情</string>

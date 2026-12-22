@@ -15,6 +15,16 @@ data class LocalAttraction(
 ) {
     val isRest: Boolean get() = id.startsWith("rest:")
 
+    // Worked out once: every planning step asks these for thousands of spots.
+    internal val kind by lazy(LazyThreadSafetyMode.NONE) { SpotKind.of(this) }
+    internal val city by lazy(LazyThreadSafetyMode.NONE) { details?.city?.ifBlank { null } ?: address.take(3) }
+    internal val town by lazy(LazyThreadSafetyMode.NONE) { address.take(6) }
+    internal val openingWindows by lazy(LazyThreadSafetyMode.NONE) {
+        details?.let { it.windows.ifEmpty { OpeningHours.parse(it.hours) } }.orEmpty()
+    }
+
+    val isPaid: Boolean get() = feeKnown && admissionTwd > 0
+
     init {
         require(id.isNotBlank()) { "Stop ID is required" }
         require(visitMinutes >= 0 && admissionTwd >= 0) { "Negative stay or admission estimate" }
@@ -28,7 +38,9 @@ data class AttractionDetails(
     val setting: String,
     val hours: String,
     val windows: List<OpeningWindow>,
-    val estimatedStay: Boolean
+    val estimatedStay: Boolean,
+    // Official wording about tickets, such as what a ticket can be exchanged for. Null in older saved trips.
+    val feeNote: String? = null
 )
 
 data class OpeningWindow(val days: Int, val start: Int, val end: Int)
@@ -71,38 +83,98 @@ object PlanningCatalog {
     fun estimatedVisitMinutes(origin: Departure, spot: LocalAttraction): Long =
         TravelEstimate.minutes(distanceKm(origin, spot.location)) * 2 + spot.visitMinutes
 
-    private const val DISTANCE_WEIGHT = .35
-    private const val PREFERENCE_WEIGHT = .30
-    private const val TIME_WEIGHT = .20
-    private const val BUDGET_WEIGHT = .15
-    private const val NEAR_KM = 40.0
+    /** Straight-line reach that still leaves most of the outing for visiting. */
+    fun reachKm(time: AvailableTime): Double = when (time) {
+        AvailableTime.TWO_HOURS -> 10.0
+        AvailableTime.HALF_DAY -> 22.0
+        AvailableTime.ONE_DAY -> 40.0
+    }
 
+    /** Share of the suggestions that should cost something, so a larger budget is really used. */
+    internal fun paidShare(admissionBudget: Long): Double = when {
+        admissionBudget >= 800 -> .4
+        admissionBudget >= 400 -> .3
+        admissionBudget >= 150 -> .2
+        else -> .0
+    }
+
+    private const val VARIED = 40
+
+    /** Everything that fits the time, budget, preferences and opening hours, best and most varied first. */
     fun recommend(conditions: TripConditions, query: String = "",
                   catalogue: List<LocalAttraction> = attractions): List<LocalAttraction> =
-        catalogue.asSequence().filter { matches(it, query) }.mapNotNull { spot ->
+        varied(scored(conditions, query, catalogue), conditions)
+
+    internal class Scored(val spot: LocalAttraction, val distanceKm: Double, val score: Double)
+
+    internal fun scored(conditions: TripConditions, query: String,
+                        catalogue: List<LocalAttraction>): List<Scored> {
+        val reach = reachKm(conditions.availableTime)
+        val timeLimit = conditions.availableTime.minutes
+        val budget = conditions.admissionBudgetTwd
+        if (budget < 0) return emptyList()
+        val found = ArrayList<Scored>()
+        for (spot in catalogue) {
+            if (!matches(spot, query)) continue
             val distance = distanceKm(conditions.departure, spot.location)
             val travel = TravelEstimate.minutes(distance)
             val total = travel * 2 + spot.visitMinutes
-            val timeLimit = conditions.availableTime.minutes
-            val budget = conditions.admissionBudgetTwd
+            if (distance <= .05 || total > timeLimit || (spot.feeKnown && spot.admissionTwd > budget)) continue
             val preference = if (conditions.preferences.isEmpty()) 1.0 else
                 spot.preferences.count { it in conditions.preferences }.toDouble() / conditions.preferences.size
-            if (distance <= .05 || budget < 0 || (spot.feeKnown && spot.admissionTwd > budget) ||
-                total > timeLimit || preference == 0.0 ||
-                conditions.departureEpochSeconds?.let { leaving ->
+            if (preference == 0.0 || conditions.departureEpochSeconds?.let { leaving ->
                     TripClock.opensDuring(spot, leaving + travel * 60, leaving + (timeLimit - spot.visitMinutes - travel) * 60L)
-                } == false) return@mapNotNull null
-            // Distance counts in kilometres, not as a share of the time available, so a long
-            // day still favours nearby spots instead of ranking a 40 km trip like a 5 km one.
-            val nearness = (1 - distance / NEAR_KM).coerceAtLeast(0.0)
-            val score = DISTANCE_WEIGHT * nearness +
-                PREFERENCE_WEIGHT * preference + TIME_WEIGHT * (1 - total.toDouble() / timeLimit) +
-                BUDGET_WEIGHT * (if (!spot.feeKnown) 0.0 else 1 - spot.admissionTwd.toDouble() / budget.coerceAtLeast(1))
-            spot to score
-        }.sortedWith(compareByDescending<Pair<LocalAttraction, Double>> { it.second }.thenBy { it.first.id })
-            .map { it.first }.toList()
+                } == false) continue
+            // Within reach distance hardly matters, so a full day is not stuck around the corner.
+            // Past it the score drops quickly, so the day is not spent on the road.
+            val nearness = if (distance <= reach) 1 - .3 * distance / reach
+                else (1.4 * (1.5 - distance / reach)).coerceAtLeast(0.0)
+            found += Scored(spot, distance, .5 * nearness + .4 * preference +
+                (if (spot.feeKnown) .1 else 0.0) + (if (spot.openingWindows.isNotEmpty()) .1 else 0.0))
+        }
+        found.sortWith(compareByDescending<Scored> { it.score }.thenBy { it.spot.id })
+        return found
+    }
+
+    /** Fills the first places one by one, holding back areas and kinds that are already shown. */
+    private fun varied(ranked: List<Scored>, conditions: TripConditions): List<LocalAttraction> {
+        val reach = reachKm(conditions.availableTime) * 1.5
+        val left = ranked.filterTo(ArrayList()) { it.distanceKm <= reach }
+        val shown = ArrayList<LocalAttraction>(ranked.size)
+        val cities = HashMap<String, Int>()
+        val towns = HashMap<String, Int>()
+        val kinds = HashMap<SpotKind, Int>()
+        val share = paidShare(conditions.admissionBudgetTwd)
+        var paid = 0
+        while (left.isNotEmpty() && shown.size < VARIED) {
+            val wantsPaid = paid < share * (shown.size + 1)
+            var best = 0
+            var bestScore = Double.NEGATIVE_INFINITY
+            for (index in left.indices) {
+                val candidate = left[index]
+                // Sorted by score: once even a priced spot could not catch up, stop looking.
+                if (candidate.score + PAID_BONUS <= bestScore) break
+                val spot = candidate.spot
+                val score = candidate.score - .04 * (cities[spot.city] ?: 0) - .12 * (towns[spot.town] ?: 0) -
+                    .06 * (kinds[spot.kind] ?: 0) + (if (wantsPaid && spot.isPaid) PAID_BONUS else 0.0)
+                if (score > bestScore) { best = index; bestScore = score }
+            }
+            val spot = left.removeAt(best).spot
+            shown += spot
+            cities.merge(spot.city, 1, Int::plus)
+            towns.merge(spot.town, 1, Int::plus)
+            kinds.merge(spot.kind, 1, Int::plus)
+            if (spot.isPaid) paid++
+        }
+        val first = shown.mapTo(HashSet()) { it.id }
+        ranked.forEach { if (it.spot.id !in first) shown += it.spot }
+        return shown
+    }
+
+    private const val PAID_BONUS = .5
 
     fun matches(spot: LocalAttraction, query: String): Boolean {
+        if (query.isBlank()) return true
         val keyword = query.trim().replace('台', '臺')
         return spot.location.name.replace('台', '臺').contains(keyword, true) ||
             spot.address.replace('台', '臺').contains(keyword, true)

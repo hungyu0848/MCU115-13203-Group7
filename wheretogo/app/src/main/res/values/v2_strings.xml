@@ -7,7 +7,6 @@
     <string name="v2_date_missing">舊行程未記錄出發時間，可在編輯時補充。</string>
     <string name="v2_scooter">交通方式　機車 · 台灣時間 · 不含返程時間</string>
     <string name="v2_meals">預估餐飲費／人（選填）</string>
-    <string name="v2_meal_amount">預估餐飲 NT$ %1$d／人</string>
     <string name="v2_fixed_over">交通與餐飲預留金額已超過每人預算。</string>
     <string name="v2_auto">一鍵自動規劃</string>
     <string name="v2_auto_empty">沒有景點符合目前條件。可增加可用時間或預算、調整偏好，或搜尋後手動選擇。</string>

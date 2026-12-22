@@ -3,15 +3,9 @@
     <string name="travel_next_destination">下一站 · %1$s</string>
     <string name="travel_route_order">景點順序</string>
     <string name="travel_route_map_heading">路線地圖（直線示意）</string>
-    <string name="travel_route_overview">%1$d 站 · 約 %2$s</string>
-    <string name="travel_route_duration">交通約 %1$s · 停留 %2$s</string>
-    <string name="travel_route_known_admission">已知入場 NT$ %1$d／人</string>
     <string name="travel_route_departure">出發地 · %1$s</string>
     <string name="travel_route_stop_title">%1$d. %2$s</string>
     <string name="travel_route_rest_title">%1$d. %2$s（休息點）</string>
-    <string name="travel_route_stay">停留 %1$d 分鐘 · 入場 NT$ %2$d</string>
-    <string name="travel_route_stay_unknown">停留 %1$d 分鐘 · 入場費未確認</string>
-    <string name="travel_route_rest">休息 %1$d 分鐘</string>
     <string name="travel_open_stop_map">在 Google Maps 開啟</string>
     <string name="travel_route_rest_name">%1$s（休息點）</string>
 </resources>

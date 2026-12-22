@@ -35,7 +35,6 @@ NATURE = {2, 7, 8, 9, 11, 15, 16, 17, 18, 19, 24}
 HISTORY = {1, 3, 4, 5, 21, 22, 25}
 OUTDOOR = {7, 8, 11, 15, 16, 17, 18, 19, 24}
 INDOOR = {25, 27}
-FREE = {"免費", "免費入場", "免費參觀", "免門票"}
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
@@ -47,22 +46,11 @@ def normalized(value):
     return "".join(c for c in unicodedata.normalize("NFKC", value).replace("台", "臺") if c.isalnum())
 
 
-def fee(row, fee_rows):
-    # A listed price can be conditional. Accept only explicit regular/adult admission.
-    amounts = {
-        item["Price"] for item in fee_rows
-        if clean(item.get("Name")) in {"全票", "成人票", "一般票", "普通票"}
-        and type(item.get("Price")) is int and item["Price"] > 0
-    }
-    if len(amounts) == 1:
-        return amounts.pop()
-    if amounts or row.get("IsAccessibleForFree") == 0:
-        return None
-    if row.get("IsAccessibleForFree") == 1 or clean(row.get("FeeInfo")) in FREE or any(
-        clean(item.get("Name")) in FREE and item.get("Price") == 0 for item in fee_rows
-    ):
-        return 0
-    return None
+def charges(row, fee_rows):
+    """The official fee wording and rows as they are; TicketPrice.kt decides what an adult pays."""
+    return dict(feeText=clean(row.get("FeeInfo"), 300), free=row.get("IsAccessibleForFree") == 1,
+                prices=[[clean(item.get("Name"), 40), item["Price"]] for item in fee_rows
+                        if type(item.get("Price")) is int and item["Price"] >= 0])
 
 
 def opening(row, entries):
@@ -98,12 +86,15 @@ def candidate(row, fee_rows, service_rows):
     code, south, north, west, east, _ = AREAS[city]
     lat, lon = row.get("PositionLat"), row.get("PositionLon")
     name, town, street = map(clean, (row.get("AttractionName"), address.get("Town"), address.get("StreetAddress")))
+    name = re.sub(r"^(新北|臺北|台北|桃園|宜蘭|新竹|基隆)[：:]", "", name)
     source_id = row.get("AttractionID") or ""
     if (str(address.get("CityCode")) != code or not town or not name or
             not re.fullmatch(r"Attraction_[A-Za-z0-9]+_[A-Za-z0-9]+", source_id) or
             type(lat) not in (float, int) or type(lon) not in (float, int) or
             not south <= lat <= north or not west <= lon <= east or
             row.get("ServiceStatus") != 1 or row.get("IsPublicAccess") == 0):
+        return None
+    if re.search("暫停開放|暫時關閉", name):
         return None
     if any(normalized(name) == normalized(n) or (
         math.hypot(lat-y, lon-x) <= .002 and any(key in name and key in n for key in ("淺水灣", "白沙灣", "富貴角")))
@@ -123,14 +114,15 @@ def candidate(row, fee_rows, service_rows):
     if classes & HISTORY: tags.append("HISTORY")
     if classes & OUTDOOR: tags.append("OUTDOORS")
     if classes & {7, 8, 11, 16, 18, 24}: tags.append("PHOTOGRAPHY")
-    if 6 in classes and re.search(r"夜市|老街|漁市|美食", name): tags.append("FOOD")
+    if classes & {6, 14} and re.search(
+        r"夜市|老街|漁市|美食|餅|糕|巧克力|米粉|豆腐|茶廠|咖啡|酒|麵包|爆米花|水產|食|鴨|蜜餞|醬", name): tags.append("FOOD")
     duration = row.get("VisitDuration")
     estimated = type(duration) is not int or not 5 <= duration <= 480
     hours, windows = opening(row, service_rows.get(source_id, []))
     return dict(id="tw:" + source_id, name=name, city=city, town=town, address=city + town + street,
                 latitude=round(lat, 6), longitude=round(lon, 6), tags=tags, classes=sorted(classes),
                 description=description, minutes=(45 if classes & OUTDOOR else 35) if estimated else duration,
-                durationEstimated=estimated, fee=fee(row, fee_rows.get(source_id, [])), hours=hours,
+                durationEstimated=estimated, hours=hours, **charges(row, fee_rows.get(source_id, [])),
                 windows=windows, setting=("OUTDOOR" if classes <= OUTDOOR else
                     "INDOOR" if classes <= INDOOR else "UNKNOWN"),
                 source=SOURCE, updated=updated)
@@ -144,7 +136,7 @@ def build(archive):
         service = {r["AttractionID"]: r["ServiceTimes"] for r in
                    json.loads(z.read("AttractionServiceTimeList.json"))["AttractionServiceTimes"]}
     def quality(row):
-        return (row["fee"] is not None, bool(row["hours"]), not row["durationEstimated"],
+        return (bool(row["feeText"] or row["prices"]), row["free"], bool(row["hours"]), not row["durationEstimated"],
                 row["updated"], row["id"])
     by_city = defaultdict(lambda: defaultdict(deque))
     names, ids, coordinates = set(), set(), set()

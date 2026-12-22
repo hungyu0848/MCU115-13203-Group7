@@ -6,6 +6,8 @@ import kotlin.math.ceil
 object TravelEstimate {
     private const val DISTANCE_FACTOR = 1.5
     private const val AVERAGE_KMH = 45.0
+    fun roadKm(straightDistanceKm: Double): Double = straightDistanceKm * DISTANCE_FACTOR
+
     fun minutes(straightDistanceKm: Double): Long {
         require(straightDistanceKm.isFinite() && straightDistanceKm >= 0)
         return ceil(straightDistanceKm * DISTANCE_FACTOR * 60 / AVERAGE_KMH).toLong()
@@ -79,44 +81,82 @@ object RoutePlanner {
         else RouteResult.Ready(route)
     }
 
-    fun automatic(conditions: TripConditions, candidates: List<LocalAttraction>): TripRoute? {
-        val remaining = PlanningCatalog.recommend(conditions, catalogue = candidates).toMutableList()
-        val chosen = mutableListOf<LocalAttraction>()
-        val timings = mutableListOf<StopTiming>()
-        var origin = conditions.departure
-        var elapsed = 0L
-        var knownCost = conditions.fixedCostTwd
-        var distance = 0.0
-        while (remaining.isNotEmpty()) {
-            var bestIndex = -1
-            var bestDistance = Double.POSITIVE_INFINITY
-            var bestTravel = 0L
-            for ((index, spot) in remaining.withIndex()) {
-                if (knownCost + (if (spot.feeKnown) spot.admissionTwd else 0) > conditions.budgetTwd) continue
-                val km = PlanningCatalog.distanceKm(origin, spot.location)
-                if (km >= bestDistance) continue
-                val travel = TravelEstimate.minutes(km)
-                if (elapsed + travel + spot.visitMinutes +
-                    TravelEstimate.returnMinutes(conditions.departure, listOf(spot)) > conditions.availableTime.minutes ||
-                    TripClock.isOpen(spot, conditions.departureEpochSeconds?.plus((elapsed + travel) * 60)) == false) continue
-                bestIndex = index
-                bestDistance = km
-                bestTravel = travel
-                // The first stop follows recommendation rank. Later stops use nearest feasible distance.
-                if (chosen.isEmpty()) break
-            }
-            if (bestIndex < 0) break
-            val next = remaining.removeAt(bestIndex)
-            require(chosen.none { it.id == next.id }) { "Duplicate stop IDs" }
-            chosen.add(next)
-            timings.add(StopTiming(bestTravel, next.visitMinutes.toLong()))
-            origin = next.location
-            elapsed += bestTravel + next.visitMinutes
-            distance += bestDistance
-            if (next.feeKnown) knownCost += next.admissionTwd
-        }
-        return if (chosen.isEmpty()) null else buildRoute(conditions, chosen, distance, timings)
+    private fun mostStops(time: AvailableTime) = when (time) {
+        AvailableTime.TWO_HOURS -> 3
+        AvailableTime.HALF_DAY -> 4
+        AvailableTime.ONE_DAY -> 6
     }
+
+    /**
+     * Picks one place worth the trip, then adds stops where they cost the least extra riding.
+     * New areas, new kinds of places and an unused budget count in a stop's favour;
+     * stops in [seen] count less, so asking again gives another plan.
+     */
+    fun automatic(conditions: TripConditions, candidates: List<LocalAttraction>,
+                  seen: Set<String> = emptySet()): TripRoute? {
+        val pool = PlanningCatalog.scored(conditions, "", candidates).take(400)
+        val reach = PlanningCatalog.reachKm(conditions.availableTime)
+        val limit = conditions.availableTime.minutes
+        val spendingGoal = conditions.admissionBudgetTwd * .6
+        val most = mostStops(conditions.availableTime)
+        val home = pool.minByOrNull { it.distanceKm }?.spot?.city
+        val sameCity = if (conditions.availableTime == AvailableTime.ONE_DAY) .12 else .06
+        val chosen = mutableListOf<LocalAttraction>()
+        var route: TripRoute? = null
+        while (chosen.size < most) {
+            val spent = chosen.sumOf { if (it.feeKnown) it.admissionTwd else 0 }
+            val wantsPaid = spent < spendingGoal && chosen.count { it.isPaid } * 2 < most
+            val options = pool.mapNotNull { candidate ->
+                val spot = candidate.spot
+                if (chosen.any { it.id == spot.id || sameName(it, spot) }) return@mapNotNull null
+                val (position, extra) = cheapestPosition(conditions.departure, chosen, spot)
+                val riding = 1.6 * extra / limit
+                var gain = candidate.score - riding
+                if (chosen.isEmpty() && conditions.availableTime != AvailableTime.TWO_HOURS) {
+                    // The first stop decides how far the outing goes; later ones fill in the way there and back.
+                    gain += riding - (if (candidate.distanceKm in reach * .5..reach) 0.0 else .3) -
+                        (if (spot.city == home) .2 else 0.0)
+                }
+                gain -= .15 * chosen.count { it.kind == spot.kind } + .12 * chosen.count { it.town == spot.town } +
+                    sameCity * chosen.count { it.city == spot.city }
+                if (spot.id in seen) gain -= .4
+                if (spot.isPaid) gain += if (wantsPaid) .35 else -.2
+                Triple(spot, position, gain)
+            }.sortedWith(compareByDescending<Triple<LocalAttraction, Int, Double>> { it.third }.thenBy { it.first.id })
+            val next = options.firstNotNullOfOrNull { (spot, position, _) ->
+                val stops = chosen.toMutableList().apply { add(position, spot) }
+                (inOrder(conditions, stops) as? RouteResult.Ready)?.route?.takeIf { ready ->
+                    val arrivals = ready.arrivals()
+                    // Riding times are rough, so leave a little room before the time runs out.
+                    ready.totalMinutes <= limit * .95 &&
+                    stops.indices.all { TripClock.visit(stops[it], arrivals.getOrNull(it)) == null }
+                }
+            } ?: break
+            route = next
+            chosen.clear()
+            chosen.addAll(next.stops)
+        }
+        return route
+    }
+
+    /** Where a stop adds the least riding to a round trip, and how many minutes that is. */
+    private fun cheapestPosition(departure: Departure, stops: List<LocalAttraction>, spot: LocalAttraction): Pair<Int, Long> {
+        var best = 0
+        var least = Double.POSITIVE_INFINITY
+        for (index in 0..stops.size) {
+            val before = stops.getOrNull(index - 1)?.location ?: departure
+            val after = stops.getOrNull(index)?.location ?: departure
+            val extra = PlanningCatalog.distanceKm(before, spot.location) +
+                PlanningCatalog.distanceKm(spot.location, after) - PlanningCatalog.distanceKm(before, after)
+            if (extra < least) { best = index; least = extra }
+        }
+        return best to TravelEstimate.minutes(least.coerceAtLeast(0.0))
+    }
+
+    /** "虎頭山公園" and "虎頭山公園全齡友善步道" are one visit. */
+    private fun sameName(a: LocalAttraction, b: LocalAttraction): Boolean =
+        a.location.name.take(3).length == 3 && a.location.name.take(3) == b.location.name.take(3) &&
+            PlanningCatalog.distanceKm(a.location, b.location) < 3
 
     private fun buildRoute(conditions: TripConditions, stops: List<LocalAttraction>, distance: Double,
                            timings: List<StopTiming>): TripRoute =

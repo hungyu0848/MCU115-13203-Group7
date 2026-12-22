@@ -72,4 +72,31 @@
         <item name="chipEndPadding">@dimen/travel_space_medium</item>
         <item name="ensureMinTouchTargetSize">false</item>
     </style>
+    <style name="Widget.WhereToGo.Tag" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">@dimen/travel_space_small</item>
+        <item name="android:paddingEnd">@dimen/travel_space_small</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.WhereToGo.Caption</item>
+        <item name="android:textColor">@color/travel_text</item>
+    </style>
+    <style name="Widget.WhereToGo.Stat" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="Widget.WhereToGo.Stat.Value">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_weight">0</item>
+        <item name="android:textAppearance">@style/TextAppearance.WhereToGo.Item</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Widget.WhereToGo.Stat.Label">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_weight">0</item>
+        <item name="android:textAppearance">@style/TextAppearance.WhereToGo.Supporting</item>
+    </style>
 </resources>

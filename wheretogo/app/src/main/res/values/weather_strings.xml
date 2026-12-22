@@ -6,14 +6,7 @@
     <string name="weather_complete">查詢完成；資料可能因地區而缺少部分欄位。</string>
     <string name="weather_partial">部分景點查詢失敗，請稍後重試。</string>
     <string name="weather_cancelled">查詢已停止，可重新查詢。</string>
-    <string name="weather_row">%1$s\n%2$s\n%3$s · %4$s · 降雨機率 %5$s</string>
-    <string name="weather_row_failed">%1$s：暫時無法取得天氣。</string>
-    <string name="weather_temperature">%1$.1f°C</string>
     <string name="weather_probability">%1$d%%</string>
-    <string name="weather_wind">%1$.1f km/h</string>
-    <string name="weather_wind_label">風速 %1$s</string>
-    <string name="weather_rain_reminder">降雨機率偏高，出發前請留意路況及雨具。</string>
-    <string name="weather_unavailable">資料不足</string>
     <string name="weather_unknown">天氣狀況未知</string>
     <string name="weather_clear">晴朗</string>
     <string name="weather_cloudy">多雲或陰天</string>
@@ -39,4 +32,13 @@
     <string name="weather_hour">%1$02d:00</string>
     <string name="weather_degrees">%1$.0f°C</string>
     <string name="weather_hour_values">%1$s・降雨 %2$s</string>
+    <string name="weather_one_temperature">%1$d°C</string>
+    <string name="weather_range">%1$d–%2$d°C</string>
+    <string name="weather_short_temperature">%1$d°</string>
+    <string name="weather_highest_rain">降雨機率最高 %1$d%%</string>
+    <string name="weather_short_rain">降雨 %1$d%%</string>
+    <string name="weather_no_data">暫無預報</string>
+    <string name="weather_stop_name">%1$d %2$s</string>
+    <string name="weather_advice_rain">有景點很可能下雨，記得帶雨具。</string>
+    <string name="weather_advice_wind">風勢較強，騎車請放慢。</string>
 </resources>

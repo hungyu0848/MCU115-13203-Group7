@@ -2,18 +2,17 @@ package com.example.wheretogo
 
 import android.app.Activity
 import android.os.SystemClock
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
 
-/** One explicit request per stop, serialized; old results cannot update a new screen. */
+/** One request covers every stop; old results cannot update a new screen. */
 class WeatherPanelController(private val activity: Activity) {
     private val executor = Executors.newSingleThreadExecutor()
     private val generation = AtomicInteger()
@@ -27,10 +26,9 @@ class WeatherPanelController(private val activity: Activity) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Double, Double>, Pair<Long, String>>?) =
             size > 32
     }
-    private var lastRequestMillis = 0L
     private val button get() = activity.findViewById<MaterialButton>(R.id.weather_load)
     private val status get() = activity.findViewById<TextView>(R.id.weather_status)
-    private val results get() = activity.findViewById<LinearLayout>(R.id.weather_results)
+    private val card get() = activity.findViewById<LinearLayout>(R.id.weather_card)
 
     init { button.setOnClickListener { load() } }
 
@@ -40,9 +38,9 @@ class WeatherPanelController(private val activity: Activity) {
         cancel()
         stops = value.toList()
         arrivals = targets.toList()
-        results.removeAllViews()
+        card.isVisible = false
         button.isEnabled = arrivals.size == stops.size && stops.isNotEmpty()
-        status.text = if (button.isEnabled) "" else activity.getString(R.string.v2_date_missing)
+        showStatus(if (button.isEnabled) null else R.string.v2_date_missing)
         requested = refresh
         if (refresh && button.isEnabled) load()
     }
@@ -50,6 +48,11 @@ class WeatherPanelController(private val activity: Activity) {
     /** Online-first: fetch the forecast as soon as the details page opens, once per stop list. */
     fun autoLoad() {
         if (!requested && !loading && button.isEnabled) load()
+    }
+
+    private fun showStatus(message: Int?) {
+        status.text = message?.let { activity.getString(it) }.orEmpty()
+        status.isVisible = message != null
     }
 
     private fun load() {
@@ -60,69 +63,90 @@ class WeatherPanelController(private val activity: Activity) {
         requested = true
         loading = true
         button.isEnabled = false
-        status.setText(R.string.weather_loading)
-        results.removeAllViews()
+        showStatus(R.string.weather_loading)
         job = executor.submit {
-            var failures = false
-            val failedRequests = mutableSetOf<Pair<Double, Double>>()
-            for ((stop, target) in selected) {
-                if (generation.get() != token || Thread.currentThread().isInterrupted) return@submit
-                val key = stop.location.latitude to stop.location.longitude
-                val cached = cache[key]?.takeIf {
-                    SystemClock.elapsedRealtime() - it.first < 10 * 60_000L
+            fun key(stop: LocalAttraction) = stop.location.latitude to stop.location.longitude
+            fun cached(stop: LocalAttraction) =
+                cache[key(stop)]?.takeIf { SystemClock.elapsedRealtime() - it.first < 10 * 60_000L }?.second
+            val reachable = selected.filter { (_, target) -> target in (now - 86400)..(now + 16L * 86400) }.map { it.first }
+            val missing = reachable.filter { cached(it) == null }.map(::key).distinct()
+            if (missing.isNotEmpty()) try {
+                WeatherForecast.fetchSeries(missing).forEachIndexed { index, series ->
+                    cache[missing[index]] = SystemClock.elapsedRealtime() to series
                 }
-                val series = if (target !in (now - 86400)..(now + 16L * 86400) || key in failedRequests) null
-                else if (cached != null) cached.second else {
-                    val wait = (1100L - (SystemClock.elapsedRealtime() - lastRequestMillis)).coerceAtLeast(0)
-                    if (wait > 0) try { Thread.sleep(wait) } catch (_: InterruptedException) { return@submit }
-                    if (generation.get() != token) return@submit
-                    lastRequestMillis = SystemClock.elapsedRealtime()
-                    try {
-                        WeatherForecast.fetchSeries(key.first, key.second).also {
-                            cache[key] = SystemClock.elapsedRealtime() to it
-                        }
-                    } catch (_: Exception) { failedRequests.add(key); null }
-                }
-                val forecast = series?.let { runCatching { WeatherForecast.parseNearest(it, target) }.getOrNull() }
-                if (forecast == null) failures = true
-                activity.runOnUiThread {
-                    if (generation.get() == token && !activity.isFinishing && !activity.isDestroyed) {
-                        val text = if (forecast == null) activity.getString(R.string.weather_row_failed, stop.location.name)
-                            else format(stop.location.name, forecast)
-                        results.addView(TextView(activity).apply {
-                            this.text = text
-                            setTextAppearance(R.style.TextAppearance_WhereToGo_Body)
-                            val padding = resources.getDimensionPixelSize(R.dimen.travel_space_small)
-                            setPadding(0, padding, 0, padding)
-                        })
-                    }
-                }
+            } catch (_: Exception) {
+                // Stops without a forecast are shown as such below.
+            }
+            val forecasts = selected.map { (stop, target) ->
+                if (stop !in reachable) null
+                else cached(stop)?.let { runCatching { WeatherForecast.parseNearest(it, target) }.getOrNull() }
             }
             activity.runOnUiThread {
                 if (generation.get() == token && !activity.isFinishing && !activity.isDestroyed) {
                     loading = false
                     button.isEnabled = true
-                    if (failures) status.setText(R.string.weather_partial) else status.text = ""
+                    render(selected, forecasts)
                 }
             }
         }
     }
 
-    private fun format(name: String, weather: HourlyWeather): String {
-        val formatter = SimpleDateFormat("HH:mm", Locale.TAIWAN)
-        formatter.timeZone = TimeZone.getTimeZone(weather.timeZone)
-        val temperature = weather.temperatureC?.let { activity.getString(R.string.weather_temperature, it) }
-            ?: activity.getString(R.string.weather_unavailable)
-        val probability = weather.precipitationProbability?.let { activity.getString(R.string.weather_probability, it) }
-            ?: activity.getString(R.string.weather_unavailable)
-        val base = activity.getString(R.string.weather_row, name, formatter.format(Date(weather.timeEpochSeconds * 1000)),
-            activity.getString(weather.condition.label()), temperature, probability)
-        val wind = weather.windKmh?.let { activity.getString(R.string.weather_wind, it) }
-            ?: activity.getString(R.string.weather_unavailable)
-        return base + "\n" + activity.getString(R.string.weather_wind_label, wind) +
-            if ((weather.precipitationProbability ?: 0) >= 60) "\n" + activity.getString(R.string.weather_rain_reminder)
-            else ""
+    private fun render(selected: List<Pair<LocalAttraction, Long>>, forecasts: List<HourlyWeather?>) {
+        val known = forecasts.filterNotNull()
+        card.isVisible = known.isNotEmpty()
+        showStatus(when {
+            known.isEmpty() -> R.string.weather_query_failed
+            known.size < forecasts.size -> R.string.weather_partial
+            else -> null
+        })
+        if (known.isEmpty()) return
+        val temperatures = known.mapNotNull { it.temperatureC?.roundToInt() }
+        // The least pleasant stop decides the picture: it is the one to prepare for.
+        val worst = known.maxWith(compareBy({ it.condition.severity() }, { it.precipitationProbability ?: 0 }))
+        val rain = known.mapNotNull { it.precipitationProbability }.maxOrNull()
+        activity.findViewById<ImageView>(R.id.weather_summary_icon).setImageResource(worst.condition.icon())
+        activity.findViewById<TextView>(R.id.weather_summary_temperature).text = when {
+            temperatures.isEmpty() -> "–"
+            temperatures.min() == temperatures.max() -> activity.getString(R.string.weather_one_temperature, temperatures.min())
+            else -> activity.getString(R.string.weather_range, temperatures.min(), temperatures.max())
+        }
+        activity.findViewById<TextView>(R.id.weather_summary_text).text = listOfNotNull(
+            activity.getString(worst.condition.label()),
+            rain?.let { activity.getString(R.string.weather_highest_rain, it) }).joinToString("\n")
+
+        val list = activity.findViewById<LinearLayout>(R.id.weather_results)
+        list.removeAllViews()
+        selected.zip(forecasts).forEachIndexed { index, (visit, weather) ->
+            val (stop, arrival) = visit
+            val tile = activity.layoutInflater.inflate(R.layout.item_weather_stop, list, false)
+            val time = TripClock.format(arrival).drop(11)
+            val chance = weather?.precipitationProbability
+            tile.isActivated = weather.isWet()
+            tile.findViewById<TextView>(R.id.weather_stop_time).text = time
+            tile.findViewById<ImageView>(R.id.weather_stop_icon).setImageResource(
+                (weather?.condition ?: WeatherCondition.UNKNOWN).icon())
+            tile.findViewById<TextView>(R.id.weather_stop_temperature).text =
+                weather?.temperatureC?.let { activity.getString(R.string.weather_short_temperature, it.roundToInt()) } ?: "–"
+            tile.findViewById<TextView>(R.id.weather_stop_rain).text =
+                chance?.let { activity.getString(R.string.weather_short_rain, it) } ?: activity.getString(R.string.weather_no_data)
+            tile.findViewById<TextView>(R.id.weather_stop_name).text =
+                activity.getString(R.string.weather_stop_name, index + 1, stop.location.name)
+            tile.contentDescription = listOfNotNull(stop.location.name, time,
+                weather?.let { activity.getString(it.condition.label()) } ?: activity.getString(R.string.weather_no_data),
+                weather?.temperatureC?.let { activity.getString(R.string.weather_one_temperature, it.roundToInt()) },
+                chance?.let { activity.getString(R.string.weather_short_rain, it) }).joinToString("，")
+            list.addView(tile)
+        }
+        val advice = listOfNotNull(
+            R.string.weather_advice_rain.takeIf { known.any { it.isWet() } },
+            R.string.weather_advice_wind.takeIf { known.any { (it.windKmh ?: 0.0) >= STRONG_WIND_KMH } })
+        activity.findViewById<TextView>(R.id.weather_advice).apply {
+            text = advice.joinToString("\n") { activity.getString(it) }
+            isVisible = advice.isNotEmpty()
+        }
     }
+
+    private fun HourlyWeather?.isWet() = this != null && (precipitationProbability ?: 0) >= 60
 
     fun cancel() {
         generation.incrementAndGet()
@@ -131,11 +155,34 @@ class WeatherPanelController(private val activity: Activity) {
         if (loading) {
             loading = false
             button.isEnabled = true
-            status.setText(R.string.weather_cancelled)
+            requested = false
+            showStatus(R.string.weather_cancelled)
         }
     }
 
     fun close() { cancel(); executor.shutdownNow() }
+
+    private companion object {
+        // Beaufort 6, when riding becomes hard to control.
+        const val STRONG_WIND_KMH = 39.0
+    }
+}
+
+internal fun WeatherCondition.icon(): Int = when (label()) {
+    R.string.weather_clear -> R.drawable.ic_weather
+    R.string.weather_fog -> R.drawable.ic_weather_fog
+    R.string.weather_drizzle, R.string.weather_rain, R.string.weather_showers, R.string.weather_freezing -> R.drawable.ic_weather_rain
+    R.string.weather_snow, R.string.weather_snow_showers -> R.drawable.ic_weather_snow
+    R.string.weather_thunder, R.string.weather_hail -> R.drawable.ic_weather_thunder
+    else -> R.drawable.ic_weather_cloud
+}
+
+private fun WeatherCondition.severity(): Int = when (icon()) {
+    R.drawable.ic_weather -> 0
+    R.drawable.ic_weather_cloud -> 1
+    R.drawable.ic_weather_fog -> 2
+    R.drawable.ic_weather_rain -> 3
+    else -> 4
 }
 
 internal fun WeatherCondition.label(): Int = when (this) {

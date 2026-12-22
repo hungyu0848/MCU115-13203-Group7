@@ -97,14 +97,19 @@ internal class BundledAttractions(application: Application) : AndroidViewModel(a
 
 private fun parseAttraction(row: JsonObject): LocalAttraction {
     fun text(key: String) = row.get(key).asString
-    val fee = row.get("fee").takeUnless { it.isJsonNull }?.asInt
+    val note = row.get("feeText")?.asString.orEmpty()
+    val prices = row.getAsJsonArray("prices")?.map {
+        val price = it.asJsonArray
+        price[0].asString to price[1].asInt
+    }.orEmpty()
+    val fee = TicketPrice.resolve(note, prices, row.get("free")?.asBoolean == true)
     val details = AttractionDetails(text("city"), text("description"), text("updated"), text("setting"),
         text("hours"), row.getAsJsonArray("windows").map {
             val window = it.asJsonObject
             OpeningWindow(window.get("days").asInt, window.get("start").asInt, window.get("end").asInt)
-        }, row.get("durationEstimated").asBoolean)
+        }, row.get("durationEstimated").asBoolean, OnlineAttractions.feeNote(note))
     return LocalAttraction(text("id"),
         Departure(text("name"), row.get("latitude").asDouble, row.get("longitude").asDouble),
-        text("address"), row.getAsJsonArray("tags").map { PlacePreference.valueOf(it.asString) }.toSet(),
+        OnlineAttractions.tidyAddress(text("address")), row.getAsJsonArray("tags").map { PlacePreference.valueOf(it.asString) }.toSet(),
         row.get("minutes").asInt, fee ?: 0, text("source"), feeKnown = fee != null, details = details)
 }

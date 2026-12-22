@@ -17,10 +17,16 @@ data class HourlyWeather(
 
 /** Open-Meteo forecast values are hourly model estimates, not observations. */
 object WeatherForecast {
-    fun requestUrl(latitude: Double, longitude: Double): String {
-        require(latitude.isFinite() && latitude in -90.0..90.0)
-        require(longitude.isFinite() && longitude in -180.0..180.0)
-        return "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude" +
+    fun requestUrl(latitude: Double, longitude: Double): String = requestUrl(listOf(latitude to longitude))
+
+    fun requestUrl(places: List<Pair<Double, Double>>): String {
+        require(places.isNotEmpty())
+        for ((latitude, longitude) in places) {
+            require(latitude.isFinite() && latitude in -90.0..90.0)
+            require(longitude.isFinite() && longitude in -180.0..180.0)
+        }
+        return "https://api.open-meteo.com/v1/forecast?latitude=${places.joinToString(",") { it.first.toString() }}" +
+            "&longitude=${places.joinToString(",") { it.second.toString() }}" +
             "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m" +
             "&timeformat=unixtime&timezone=auto&forecast_days=16&wind_speed_unit=kmh"
     }
@@ -63,8 +69,22 @@ object WeatherForecast {
         return parseNearest(fetchSeries(latitude, longitude), targetEpochSeconds)
     }
 
-    fun fetchSeries(latitude: Double, longitude: Double): String {
-        val connection = URL(requestUrl(latitude, longitude)).openConnection() as HttpURLConnection
+    fun fetchSeries(latitude: Double, longitude: Double): String = download(requestUrl(latitude, longitude))
+
+    /** One request for several places; the answers keep the order of [places]. */
+    fun fetchSeries(places: List<Pair<Double, Double>>): List<String> = places.chunked(10).flatMap { part ->
+        split(download(requestUrl(part)), part.size)
+    }
+
+    internal fun split(body: String, expected: Int): List<String> {
+        val root = JsonParser.parseString(body)
+        val parts = if (root.isJsonArray) root.asJsonArray.map { it.toString() } else listOf(body)
+        if (parts.size != expected) throw IOException("Unexpected number of forecasts")
+        return parts
+    }
+
+    private fun download(url: String): String {
+        val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 5000
             connection.readTimeout = 5000
@@ -76,7 +96,7 @@ object WeatherForecast {
                 while (true) {
                     val count = reader.read(buffer)
                     if (count < 0) break
-                    if (result.length + count > 200_000) throw IOException("Weather response too large")
+                    if (result.length + count > 400_000) throw IOException("Weather response too large")
                     result.append(buffer, 0, count)
                 }
                 result.toString()

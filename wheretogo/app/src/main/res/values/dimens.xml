@@ -15,6 +15,7 @@
     <dimen name="travel_progress_size">32dp</dimen>
     <dimen name="travel_home_art_height">152dp</dimen>
     <dimen name="travel_map_height">280dp</dimen>
+    <dimen name="travel_map_height_small">220dp</dimen>
     <dimen name="travel_nav_item_height">60dp</dimen>
     <dimen name="travel_nav_icon_size">20dp</dimen>
     <dimen name="travel_auth_hero_height">380dp</dimen>
