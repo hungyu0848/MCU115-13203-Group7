@@ -5,7 +5,7 @@ import kotlin.math.ceil
 /** Shared planning assumption; this does not use a roads or live traffic service. */
 object TravelEstimate {
     private const val DISTANCE_FACTOR = 1.5
-    private const val AVERAGE_KMH = 25.0
+    private const val AVERAGE_KMH = 45.0
     fun minutes(straightDistanceKm: Double): Long {
         require(straightDistanceKm.isFinite() && straightDistanceKm >= 0)
         return ceil(straightDistanceKm * DISTANCE_FACTOR * 60 / AVERAGE_KMH).toLong()

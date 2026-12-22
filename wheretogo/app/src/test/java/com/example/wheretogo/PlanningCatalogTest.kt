@@ -18,8 +18,10 @@ class PlanningCatalogTest {
     @Test fun timeLimitActuallyExcludesDistantStopsAndNoPreferenceAllowsMixedResults() {
         val results = PlanningCatalog.recommend(TripConditions(start, AvailableTime.TWO_HOURS, 0))
         assertTrue(results.any { it.id == "qianshui" })
-        assertFalse(results.any { it.id == "fugui" })
         assertTrue(results.all { PlanningCatalog.estimatedVisitMinutes(start, it) <= 120 })
+        val distant = PlanningCatalog.attractions.first().copy(id = "distant", location = Departure("臺南", 23.0, 120.2))
+        assertFalse(PlanningCatalog.recommend(TripConditions(start, AvailableTime.TWO_HOURS, 0),
+            catalogue = PlanningCatalog.attractions + distant).any { it.id == "distant" })
     }
 
     @Test fun unmatchedPreferenceAndUnknownQueryReturnEmptyRatherThanFakeResults() {

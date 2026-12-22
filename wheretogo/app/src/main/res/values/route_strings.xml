@@ -18,7 +18,7 @@
     <string name="route_external_map_note">選擇景點後會開啟外部地圖，可在地圖 App 或瀏覽器中查看導航資訊。</string>
     <string name="route_open_external_map">在外部地圖開啟：%1$s</string>
     <string name="route_external_map_unavailable">找不到可開啟地圖的 App。</string>
-    <string name="route_estimate_note">每段交通以直線距離 × 1.5、平均 25 km/h 粗估，不含返程、停車與壅塞。停留包含休息點。費用涵蓋已知入場費與填寫的交通、餐飲預估金額。營業時間與實際費用以官方公告為準。</string>
+    <string name="route_estimate_note">每段交通以直線距離 × 1.5、平均 45 km/h 粗估，不含返程、停車與壅塞。停留包含休息點。費用涵蓋已知入場費與填寫的交通、餐飲預估金額。營業時間與實際費用以官方公告為準。</string>
     <string name="rest_suggestion">休息建議 · %1$s\n建議休息 %2$d 分鐘，加入後全程約 %3$d 分鐘。</string>
     <string name="rest_included">已安排休息 · %1$s</string>
     <string name="rest_add">加入休息點</string>
