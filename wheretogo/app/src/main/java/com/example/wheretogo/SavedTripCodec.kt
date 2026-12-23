@@ -126,7 +126,7 @@ object SavedTripCodec {
         val stopFields = arrayOf("id", "location", "address", "preferences", "visitMinutes", "admissionTwd", "sourceUrl")
         if (timed) requireKeys(stop, *stopFields, "feeKnown", "details") else requireKeys(stop, *stopFields)
         val id = string(stop, "id")
-        return LocalAttraction(id, readLocation(stop.getAsJsonObject("location")),
+        return LocalAttraction(OnlineAttractions.currentId(id), readLocation(stop.getAsJsonObject("location")),
             string(stop, "address"), readPreferences(stop.getAsJsonArray("preferences")),
             number(stop, "visitMinutes").intValueExact(), number(stop, "admissionTwd").intValueExact(),
             string(stop, "sourceUrl"),

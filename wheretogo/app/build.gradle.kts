@@ -35,6 +35,11 @@ android {
     if (providers.gradleProperty("isolatedQa").orNull == "true") {
         testBuildType = "qa"
     }
+    // Sample places used by both the unit and the screen tests.
+    sourceSets {
+        getByName("test").kotlin.directories += "src/sharedTest/java"
+        getByName("androidTest").kotlin.directories += "src/sharedTest/java"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

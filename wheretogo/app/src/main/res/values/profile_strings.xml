@@ -36,7 +36,7 @@
     <string name="feedback_waiting">仍在等待儲存結果，你可以留在這個畫面或先返回。</string>
     <string name="profile_about_title">關於今天去哪？</string>
     <string name="profile_about">第七組 APP 應用系統程式設計專題。主要操作與頁面停留時間只記錄於本機。操作紀錄包含畫面、事件和時間。</string>
-    <string name="profile_data_sources">資料來源與授權\n\n景點：交通部觀光署「景點 - 觀光資訊資料庫」，App 連線時取得北部七縣市（臺北、新北、基隆、桃園、新竹縣市、宜蘭）最新資料，離線時使用內建 250 筆。依政府資料開放授權條款第 1 版利用。\nhttps://data.gov.tw/dataset/7777\nhttps://data.gov.tw/license\n\n地點搜尋與地圖：© OpenStreetMap contributors（Nominatim、OSM 圖磚），ODbL 授權。\nhttps://www.openstreetmap.org/copyright\n\n天氣：Open-Meteo，CC BY 4.0。\nhttps://open-meteo.com/</string>
+    <string name="profile_data_sources">資料來源與授權\n\n景點：交通部觀光署「景點 - 觀光資訊資料庫」，App 連線時取得北部七縣市（臺北、新北、基隆、桃園、新竹縣市、宜蘭）最新資料。依政府資料開放授權條款第 1 版利用。\nhttps://data.gov.tw/dataset/7777\nhttps://data.gov.tw/license\n\n地點搜尋與地圖：© OpenStreetMap contributors（Nominatim、OSM 圖磚），ODbL 授權。\nhttps://www.openstreetmap.org/copyright\n\n天氣：Open-Meteo，CC BY 4.0。\nhttps://open-meteo.com/</string>
     <string name="profile_tagline">每段旅程，都值得收藏。</string>
     <string name="profile_features">我的功能</string>
     <string name="profile_trips_help">查看已儲存的旅行規劃</string>

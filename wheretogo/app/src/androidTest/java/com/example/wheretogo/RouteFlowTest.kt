@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class RouteFlowTest {
     @Before fun requireExistingQaSession() {
         QaSessionGuard.requireExisting()
+        useSampleSpots()
     }
 
     private fun openSpots(activity: PlanningActivity) {
@@ -67,7 +68,7 @@ class RouteFlowTest {
                 activity.findViewById<RadioGroup>(R.id.time_choices).check(R.id.time_two)
                 openSpots(activity)
                 assertFalse(activity.findViewById<View>(R.id.arrange_route).isEnabled)
-                PlanningCatalog.attractions.forEach { chooseStop(activity, it) }
+                SampleSpots.attractions.forEach { chooseStop(activity, it) }
                 activity.findViewById<View>(R.id.arrange_route).performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.route_panel).visibility)
                 assertTrue(activity.findViewById<TextView>(R.id.route_limit_warning).text.contains("超出可用時間"))
@@ -97,7 +98,7 @@ class RouteFlowTest {
             scenario.onActivity { activity ->
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.route_panel).visibility)
                 assertEquals(4, rows(activity).childCount)
-                assertTrue(stopTitle(activity, 1).contains(PlanningCatalog.attractions.first().location.name))
+                assertTrue(stopTitle(activity, 1).contains(SampleSpots.attractions.first().location.name))
                 activity.findViewById<View>(R.id.planning_back).performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.spots_panel).visibility)
                 assertEquals(activity.getString(R.string.selected_count, 3),
@@ -111,7 +112,7 @@ class RouteFlowTest {
             scenario.chooseDeparture()
             scenario.onActivity { activity ->
                 openSpots(activity)
-                PlanningCatalog.attractions.forEach { chooseStop(activity, it) }
+                SampleSpots.attractions.forEach { chooseStop(activity, it) }
                 activity.findViewById<View>(R.id.arrange_route).performClick()
             }
             openStopMenu(scenario, 1)
@@ -121,7 +122,7 @@ class RouteFlowTest {
             openStopMenu(scenario, 1)
             onView(withText(R.string.v2_down)).inRoot(isPlatformPopup()).perform(click())
             // A tapped menu row acts after a short pressed-state delay, so wait for its result.
-            await(scenario) { stopTitle(it, 2).contains(PlanningCatalog.attractions.first().location.name) }
+            await(scenario) { stopTitle(it, 2).contains(SampleSpots.attractions.first().location.name) }
             scenario.onActivity {
                 it.findViewById<View>(R.id.route_details).performClick()
                 val navigation = it.findViewById<View>(R.id.route_navigation)
@@ -166,7 +167,7 @@ class RouteFlowTest {
                     firstTile.set(tile)
                     Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
                 }
-                chooseStop(activity, PlanningCatalog.attractions.first())
+                chooseStop(activity, SampleSpots.attractions.first())
                 activity.findViewById<View>(R.id.arrange_route).performClick()
             }
             await(scenario) { it.findViewById<RouteMapView>(R.id.route_map).loadState == MapLoadState.FAILED }

@@ -4,7 +4,9 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonReader
+import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.Reader
 import java.net.HttpURLConnection
 import java.net.URI
@@ -16,9 +18,13 @@ internal object OnlineAttractions {
     private const val ENDPOINT = "https://media.taiwan.net.tw/XMLReleaseAll_public/v2.0/Zh_tw/Attraction-json.zip"
     private const val ENTRY = "AttractionList.json"
     private const val FEE_ENTRY = "AttractionFeeList.json"
-    // Kept for saved-trip compatibility: stops with this prefix come from the online catalogue.
+    // Kept for saved-trip compatibility: stops with this prefix come from this list.
     const val PREFIX = "ntpc:"
-    const val VISIT_MINUTES = 60
+    /** Up to version 2.1 part of the same list was built in under this prefix; old trips and favourites still use it. */
+    const val OLD_PREFIX = "tw:"
+
+    fun currentId(id: String) = if (id.startsWith(OLD_PREFIX)) PREFIX + id.removePrefix(OLD_PREFIX) else id
+
 
     private class Area(val code: String, val south: Double, val north: Double, val west: Double, val east: Double)
     private val NORTH = mapOf(
@@ -42,10 +48,17 @@ internal object OnlineAttractions {
     internal fun tidyAddress(address: String): String = address.replace(REPEATED_AREA, "$1$2")
 
     private val REPEATED_AREA = Regex("^([^縣市]{2}[縣市])(.{1,3}?[區鄉鎮市])(?:\\1\\2|\\2|\\1)")
-    private val CLOSED = Regex("暫停開放|暫時關閉")
+    private val CLOSED = Regex("暫停開放|暫不開放|暫時關閉")
+    /** Closed for works from 2026-12-23 to 2027-08-01, while the dataset still says open. Remove once reopened. */
+    private val CLOSED_FOR_WORKS = setOf("三貂角燈塔", "三貂角燈塔步道")
+    /** A climb of several days with a permit, not an outing. */
+    private const val EXPEDITION = "大霸尖山"
+    /** The official point lies in the sea; this is the end of the road beside the bay (checked on OpenStreetMap). */
+    private val CORRECTED = mapOf("外木山湖海灣" to (25.1706 to 121.7085))
     private val CITY_PREFIX = Regex("^(?:新北|臺北|台北|桃園|宜蘭|新竹|基隆)[：:]")
 
-    fun download(): List<LocalAttraction> {
+    /** Fetches the official archive and keeps it in [saved] once it turned out to be readable. */
+    fun download(saved: File): List<LocalAttraction> {
         val connection = URI(ENDPOINT).toURL().openConnection() as HttpURLConnection
         connection.connectTimeout = 10_000
         connection.readTimeout = 30_000
@@ -53,20 +66,39 @@ internal object OnlineAttractions {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Attraction catalogue unavailable")
             }
-            var rows: List<Pair<LocalAttraction, Fee>>? = null
-            var prices = emptyMap<String, List<Pair<String, Int>>>()
-            ZipInputStream(connection.inputStream.buffered()).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    if (entry.name == ENTRY) rows = read(zip.bufferedReader(Charsets.UTF_8))
-                    else if (entry.name == FEE_ENTRY) prices =
-                        runCatching { parseFees(zip.bufferedReader(Charsets.UTF_8)) }.getOrDefault(emptyMap())
-                }
-            }
-            return finish(rows ?: throw IOException("Attraction list missing from archive"), prices)
+            return store(connection.inputStream, saved)
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** A broken or cut-off archive never replaces the earlier one. */
+    internal fun store(archive: InputStream, saved: File): List<LocalAttraction> {
+        val incoming = File(saved.path + ".new")
+        try {
+            incoming.outputStream().use { archive.copyTo(it) }
+            val spots = read(incoming)
+            if (!incoming.renameTo(saved)) {
+                incoming.copyTo(saved, overwrite = true)
+            }
+            return spots
+        } finally {
+            incoming.delete()
+        }
+    }
+
+    fun read(archive: File): List<LocalAttraction> {
+        var rows: List<Pair<LocalAttraction, Fee>>? = null
+        var prices = emptyMap<String, List<Pair<String, Int>>>()
+        ZipInputStream(archive.inputStream().buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == ENTRY) rows = read(zip.bufferedReader(Charsets.UTF_8))
+                else if (entry.name == FEE_ENTRY) prices =
+                    runCatching { parseFees(zip.bufferedReader(Charsets.UTF_8)) }.getOrDefault(emptyMap())
+            }
+        }
+        return finish(rows ?: throw IOException("Attraction list missing from archive"), prices)
     }
 
     private class Fee(val text: String, val free: Boolean)
@@ -134,7 +166,8 @@ internal object OnlineAttractions {
         val name = row.text("AttractionName").replace(CITY_PREFIX, "")
         val lat = row.number("PositionLat")
         val lon = row.number("PositionLon")
-        if (id.isEmpty() || name.isEmpty() || CLOSED.containsMatchIn(name) || lat == null || lon == null || address.text("CityCode") != area.code ||
+        if (id.isEmpty() || name.isEmpty() || CLOSED.containsMatchIn(name) || name in CLOSED_FOR_WORKS || name == EXPEDITION ||
+            lat == null || lon == null || address.text("CityCode") != area.code ||
             lat !in area.south..area.north || lon !in area.west..area.east ||
             row.number("ServiceStatus")?.toInt() != 1 || row.number("IsPublicAccess")?.toInt() == 0) return null
         val classes = row.get("AttractionClasses")?.takeIf { it.isJsonArray }?.asJsonArray
@@ -159,25 +192,14 @@ internal object OnlineAttractions {
         }
         val details = AttractionDetails(city, description, row.text("UpdateTime").take(10), setting,
             row.text("ServiceTimeInfo"), emptyList(), estimated, feeNote(fee.text))
-        return LocalAttraction(PREFIX + id, Departure(name, lat, lon),
+        val point = CORRECTED[name] ?: (lat to lon)
+        return LocalAttraction(PREFIX + id, Departure(name, point.first, point.second),
             tidyAddress(city + address.text("Town") + address.text("StreetAddress")), tags, minutes, 0, SOURCE,
             feeKnown = false, details = details, factory = SpotKind.isFactory(classes)) to fee
     }
 
     internal fun feeNote(text: String): String? =
         text.replace(Regex("\\s+"), " ").trim().take(160).ifEmpty { null }
-
-    fun search(catalogue: List<LocalAttraction>, query: String, origin: Departure): List<LocalAttraction> {
-        val local = PlanningCatalog.attractions
-        return matching(catalogue, query)
-            .filter { spot -> local.none { it.location.name == spot.location.name } }
-            .map { it to PlanningCatalog.distanceKm(origin, it.location) }
-            .filter { (_, distance) -> distance > 0.05 }
-            .sortedWith(compareBy<Pair<LocalAttraction, Double>> { it.second }.thenBy { it.first.id })
-            .take(20)
-            .map { it.first }
-            .toList()
-    }
 
     fun departures(catalogue: List<LocalAttraction>, query: String): List<LocalAttraction> {
         val keyword = query.trim().replace('台', '臺')

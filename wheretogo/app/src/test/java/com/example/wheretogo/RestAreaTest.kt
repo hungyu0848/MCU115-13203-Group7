@@ -6,24 +6,27 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RestAreaTest {
+    private val centre = LocalAttraction("ntpc:centre", Departure("三芝遊客中心", 25.24899, 121.50774),
+        "新北市三芝區埔坪里埔頭坑164-2號", emptySet(), 45, 0, "https://example.org")
+
     @Test fun suggestionAddsRestTimeAndRespectsAvailableTime() {
-        val departure = PlanningCatalog.attractions.first().location
-        val stops = listOf(PlanningCatalog.attractions[1])
+        val departure = SampleSpots.attractions.first().location
+        val stops = listOf(SampleSpots.attractions[1])
         val halfDay = TripConditions(departure, AvailableTime.HALF_DAY, 500)
         val baseline = (RoutePlanner.arrange(halfDay, stops) as RouteResult.Ready).route
-        val suggestion = RestArea.suggest(baseline)
+        val suggestion = RestArea.suggest(baseline, listOf(centre))
         assertNotNull(suggestion)
         requireNotNull(suggestion)
-        assertEquals(stops.toSet() + RestArea.stop, suggestion.stops.toSet())
-        assertEquals(baseline.visitMinutes + RestArea.stop.visitMinutes, suggestion.visitMinutes)
+        assertEquals(stops.toSet() + centre.copy(id = "rest:${centre.id}", visitMinutes = RestArea.MINUTES), suggestion.stops.toSet())
+        assertEquals(baseline.visitMinutes + RestArea.MINUTES, suggestion.visitMinutes)
         val shortTrip = (RoutePlanner.arrange(halfDay.copy(availableTime = AvailableTime.TWO_HOURS),
             listOf(stops.first().copy(visitMinutes = (120 - baseline.travelMinutes - baseline.returnMinutes).toInt()))) as RouteResult.Ready).route
-        assertNull(RestArea.suggest(shortTrip))
-        assertNull(RestArea.suggest(suggestion))
+        assertNull(RestArea.suggest(shortTrip, listOf(centre)))
+        assertNull(RestArea.suggest(suggestion, listOf(centre)))
     }
 
     @Test fun catalogueRestIsOptionalAndMustFitPublishedHours() {
-        val facility = RestArea.stop.copy(id = "tw:Attraction_A15011300H_010095",
+        val facility = centre.copy(id = "ntpc:Attraction_A15011300H_010095",
             location = Departure("南方澳遊客中心", 24.58447, 121.8645),
             details = AttractionDetails("宜蘭縣", "", "", "INDOOR", "每日09:00-17:00", emptyList(), false))
         val origin = Departure("起點", 24.570, 121.8645)
@@ -31,11 +34,11 @@ class RestAreaTest {
         val conditions = TripConditions(origin, AvailableTime.HALF_DAY, 500,
             departureEpochSeconds = TripClock.parse("2026-12-03 10:00"))
         val baseline = (RoutePlanner.inOrder(conditions, listOf(destination)) as RouteResult.Ready).route
-        assertNull(RestArea.suggest(baseline))
+        assertNull(RestArea.suggest(baseline, emptyList()))
         val suggested = requireNotNull(RestArea.suggest(baseline, listOf(facility)))
         assertEquals(listOf(destination), baseline.stops)
         assertEquals(listOf("rest:${facility.id}", destination.id), suggested.stops.map { it.id })
-        assertEquals(RestArea.stop.visitMinutes.toLong(), suggested.visitMinutes - baseline.visitMinutes)
+        assertEquals(RestArea.MINUTES.toLong(), suggested.visitMinutes - baseline.visitMinutes)
         assertEquals(baseline.knownCostTwd, suggested.knownCostTwd)
 
         val nearClosing = baseline.copy(conditions = conditions.copy(

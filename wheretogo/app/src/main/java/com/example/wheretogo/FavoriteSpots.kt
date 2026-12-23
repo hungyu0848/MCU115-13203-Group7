@@ -49,13 +49,16 @@ internal class FavoriteSpots(private val dao: FavoriteSpotDao) {
     fun set(accountId: Long, spot: LocalAttraction, favorite: Boolean) {
         require(accountId > 0 && !spot.isRest)
         if (favorite) dao.put(FavoriteSpotEntity(accountId, spot.id, SavedTripCodec.encodeSpot(spot)))
-        else dao.delete(accountId, spot.id)
+        else {
+            dao.delete(accountId, spot.id)
+            dao.delete(accountId, OnlineAttractions.OLD_PREFIX + spot.id.removePrefix(OnlineAttractions.PREFIX))
+        }
     }
 
     /** One unreadable row must not hide the other favourites. */
     fun list(accountId: Long): List<LocalAttraction> = dao.list(accountId).mapNotNull {
         try { SavedTripCodec.decodeSpot(it.spotJson) } catch (_: IOException) { null }
-    }
+    }.distinctBy { it.id }
 
     companion object {
         /** Current catalogue data wins over the stored copy; nearest to the departure first. */

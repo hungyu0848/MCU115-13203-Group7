@@ -37,7 +37,8 @@ class SprintFlowTest {
         assumeTrue("Keep any existing session", SavedTripViewModel.activeAccountId(context) <= 0)
         val account = "qa_" + UUID.randomUUID().toString().replace("-", "").take(10)
         val password = "Qa_" + UUID.randomUUID()
-        val spot = PlanningCatalog.attractions.first()
+        val spot = SampleSpots.attractions.first()
+        useSampleSpots()
         ActivityScenario.launch(MainActivity::class.java).use { home ->
             await(home, "guest home page") {
                 it.visible(R.id.start_planning) && it.findViewById<View>(R.id.start_planning).isEnabled

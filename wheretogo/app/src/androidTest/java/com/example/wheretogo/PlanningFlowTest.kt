@@ -33,6 +33,7 @@ import org.junit.runner.RunWith
 class PlanningFlowTest {
     @Before fun requireExistingSession() {
         QaSessionGuard.requireExisting()
+        useSampleSpots()
     }
 
     @Test fun typedChineseDepartureSearchReachesRecommendations() {
@@ -40,7 +41,7 @@ class PlanningFlowTest {
             awaitFocusedActivity(PlanningActivity::class.java)
             onView(withId(R.id.departure_choice)).perform(click())
             onView(withId(R.id.departure_query)).perform(replaceText(TEST_DEPARTURE.take(3)), pressImeActionButton())
-            // Offline the search ends with a notice, and the built-in match is still listed.
+            // Offline the search ends with a notice, and the sample place is still listed.
             awaitDeparture(scenario) {
                 val status = it.findViewById<TextView>(R.id.departure_search_status).text.toString()
                 status != it.getString(R.string.place_searching) && TEST_DEPARTURE in it.departureNames()
@@ -58,20 +59,20 @@ class PlanningFlowTest {
         }
     }
 
-    /** Needs a connection: the place is not in the built-in catalogue. Skipped when the service is unreachable. */
+    /** Needs a connection: the place is not in the sample list. Skipped when the service is unreachable. */
     @Test fun onlineChineseDepartureSearchFindsAnOrdinaryPlace() {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
             awaitFocusedActivity(PlanningActivity::class.java)
             onView(withId(R.id.departure_choice)).perform(click())
-            onView(withId(R.id.departure_query)).perform(replaceText("淡水老街"), pressImeActionButton())
+            onView(withId(R.id.departure_query)).perform(replaceText("桃園火車站"), pressImeActionButton())
             var failed = false
             awaitDeparture(scenario) {
                 val status = it.findViewById<TextView>(R.id.departure_search_status).text.toString()
                 failed = status == it.getString(R.string.departure_search_failed) ||
                     status == it.getString(R.string.departure_search_offline)
-                // Built-in matches show at once, so wait until the online search is done.
+                // Sample matches show at once, so wait until the online search is done.
                 failed || (status != it.getString(R.string.place_searching) &&
-                    it.departureNames().any { name -> name.contains("淡水") })
+                    it.departureNames().any { name -> name.contains("桃園火車站") })
             }
             assumeFalse("Place search service unavailable", failed)
         }
@@ -135,7 +136,7 @@ class PlanningFlowTest {
         ActivityScenario.launch(PlanningActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.findViewById<View>(R.id.departure_choice).performClick()
-                val keyword = PlanningCatalog.attractions.first().location.name
+                val keyword = SampleSpots.attractions.first().location.name
                 val departureQuery = activity.findViewById<TextInputEditText>(R.id.departure_query)
                 assertTrue(departureQuery.imeHintLocales?.toLanguageTags()?.contains("zh-TW") == true)
                 val departureInput = requireNotNull(departureQuery.onCreateInputConnection(EditorInfo()))
@@ -147,7 +148,7 @@ class PlanningFlowTest {
             }
             scenario.chooseDeparture()
             scenario.onActivity { activity ->
-                val keyword = PlanningCatalog.attractions.first().location.name
+                val keyword = SampleSpots.attractions.first().location.name
                 activity.findViewById<View>(R.id.conditions_next).performClick()
                 val spotQuery = activity.findViewById<TextInputEditText>(R.id.spot_query)
                 assertTrue(spotQuery.requestFocus())

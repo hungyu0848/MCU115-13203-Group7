@@ -35,7 +35,11 @@ data class LocalAttraction(
     internal val sensibleWindows get() = openingWindows.ifEmpty {
         when {
             "夜市" in location.name -> EVENING
-            kind == SpotKind.MUSEUM || kind == SpotKind.FACTORY || kind == SpotKind.FARM -> DAYTIME
+            // Places with a door or a ticket office: the whole visit has to be over by closing time.
+            isPaid || kind == SpotKind.MUSEUM || kind == SpotKind.FACTORY || kind == SpotKind.FARM -> {
+                val stay = visitMinutes - (details?.mealMinutes ?: 0)
+                listOf(OpeningWindow(127, 9 * 60, (17 * 60 - stay).coerceAtLeast(10 * 60)))
+            }
             // Always open, but nobody should be sent to a trail or the waterside in the dark.
             kind == SpotKind.TRAIL || kind == SpotKind.WATER -> DAYLIGHT
             else -> emptyList()
@@ -51,7 +55,6 @@ data class LocalAttraction(
 
     private companion object {
         val EVENING = listOf(OpeningWindow(127, 17 * 60, 24 * 60))
-        val DAYTIME = listOf(OpeningWindow(127, 9 * 60, 17 * 60))
         // The sun sets shortly after five in December.
         val DAYLIGHT = listOf(OpeningWindow(127, 6 * 60, 17 * 60))
     }
@@ -73,32 +76,8 @@ data class AttractionDetails(
 
 data class OpeningWindow(val days: Int, val start: Int, val end: Int)
 
-/** Small, curated starting catalogue; not an online search result or exhaustive POI list. */
+/** Picks what suits an outing from the list of places. */
 object PlanningCatalog {
-    val attractions = listOf(
-        LocalAttraction("qianshui", Departure("淺水灣海濱公園", 25.25147, 121.46991),
-            "新北市三芝區後厝里北勢子淡金公路",
-            setOf(PlacePreference.NATURE, PlacePreference.PHOTOGRAPHY, PlacePreference.OUTDOORS),
-            60, 0, "https://newtaipei.travel/zh-tw/attractions/detail/109631", feeKnown = false,
-            details = AttractionDetails("新北市", "三芝的海濱公園，有弧形沙灘與岩岸。", "2022-10-20",
-                "OUTDOOR", "", emptyList(), true)),
-        LocalAttraction("baisha", Departure("白沙灣自然中心", 25.27841, 121.521283),
-            "新北市石門區德茂里下員坑33-6號",
-            setOf(PlacePreference.NATURE, PlacePreference.OUTDOORS),
-            60, 0, "https://newtaipei.travel/zh-tw/attractions/detail/403570",
-            details = AttractionDetails("新北市", "北海岸地質與海岸生態的環境教育場域。", "2023-05-18",
-                "UNKNOWN", "週一至週五 09:00–17:00，週末公休。課程與參訪須預約詢問。",
-                listOf(OpeningWindow(31, 540, 1020)), true)),
-        LocalAttraction("fugui", Departure("富貴角", 25.29828, 121.53763),
-            "新北市石門區富貴角",
-            setOf(PlacePreference.NATURE, PlacePreference.PHOTOGRAPHY, PlacePreference.OUTDOORS),
-            60, 0, "https://newtaipei.travel/zh-tw/attractions/detail/109642",
-            details = AttractionDetails("新北市", "石門海岬的濱海步道、燈塔與風稜石地形。", "2024-09-24",
-                "OUTDOOR", "戶外全年開放，燈塔時段請查官方資訊。", emptyList(), true))
-    )
-
-    val departures = listOf(Departure("淡水捷運站", 25.167583, 121.446000)) + attractions.map { it.location }
-
     fun distanceKm(a: Departure, b: Departure): Double {
         val lat = Math.toRadians(b.latitude - a.latitude)
         val lon = Math.toRadians(b.longitude - a.longitude)
@@ -129,7 +108,7 @@ object PlanningCatalog {
     private const val VARIED = 40
 
     /** Everything that fits the time, budget, preferences and opening hours, best and most varied first. */
-    fun recommend(conditions: TripConditions, query: String = "", catalogue: List<LocalAttraction> = attractions,
+    fun recommend(conditions: TripConditions, query: String = "", catalogue: List<LocalAttraction>,
                   rainy: Boolean = false): List<LocalAttraction> =
         varied(scored(conditions, query, catalogue, rainy), conditions)
 

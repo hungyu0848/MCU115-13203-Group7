@@ -11,7 +11,7 @@ class ExternalMapTest {
     }
 
     @Test fun photosSearchTheEncodedNameAndAddress() {
-        val spot = PlanningCatalog.attractions.first().copy(location = Departure("A&B 公園", 25.0, 121.5), address = "")
+        val spot = SampleSpots.attractions.first().copy(location = Departure("A&B 公園", 25.0, 121.5), address = "")
         assertEquals("https://www.google.com/maps/search/?api=1&query=A%26B+%E5%85%AC%E5%9C%92", ExternalMap.photos(spot))
     }
 

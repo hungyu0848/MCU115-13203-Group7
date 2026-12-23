@@ -13,7 +13,10 @@ class FeaturedSpotsTest {
         assertTrue(FeaturedSpots.picks.size in 50..150)
         FeaturedSpots.picks.forEach { (key, pick) ->
             assertTrue(key.toString(), key.first in cities && key.second.isNotBlank() && key.second == key.second.trim())
-            assertTrue(key.toString(), pick.minutes in 10..480 && (pick.priceTwd ?: 1) > 0)
+            assertTrue(key.toString(), pick.minutes in 10..480 && (pick.priceTwd ?: 0) >= 0)
+        }
+        FeaturedSpots.prices.forEach { (key, price) ->
+            assertTrue(key.toString(), key.first in cities && key.second == key.second.trim() && price.first >= 0)
         }
         assertEquals(cities, FeaturedSpots.picks.keys.map { it.first }.toSet())
     }
@@ -30,6 +33,14 @@ class FeaturedSpotsTest {
         assertEquals(listOf(35, 60), listOf(official.visitMinutes, official.admissionTwd))
         val elsewhere = spot("野柳地質公園", "臺北市").completed()
         assertFalse(elsewhere.feeKnown || elsewhere.isFeatured)
+    }
+
+    @Test fun freeAndUnknownPricesAreNotTheSameThing() {
+        val street = spot("九份老街", "新北市").completed()
+        assertEquals(listOf(true, false, 0), listOf(street.feeKnown, street.isPaid, street.admissionTwd))
+        val tower = spot("台北101", "臺北市").completed()
+        assertEquals(listOf(true, 600, false), listOf(tower.feeKnown, tower.admissionTwd, tower.isFeatured))
+        assertFalse(spot("沒有查到票價的地方", "新北市").completed().feeKnown)
     }
 
     @Test fun ordinaryPlacesStayAsLongAsTheirKindUsuallyTakes() {

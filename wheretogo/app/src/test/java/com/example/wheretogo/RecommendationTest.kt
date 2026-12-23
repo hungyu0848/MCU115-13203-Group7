@@ -69,7 +69,24 @@ class RecommendationTest {
         assertTrue(market.openingWindows.isEmpty())
     }
 
+    @Test fun ticketedPlacesAndMuseumsAreOnlyPlannedWhenTheVisitEndsByFive() {
+        val garden = spot("林家花園", 3.0, "新北市", "板橋區", 80)
+        val museum = spot("鐵路博物館", 4.0, "桃園市", "乙區")
+        val street = spot("另一條老街", 5.0, "桃園市", "丙區")
+        fun fits(spot: LocalAttraction, time: String) = TripClock.suits(spot, TripClock.parse(time))
+        for (place in listOf(garden, museum)) {
+            assertTrue(fits(place, "2026-12-23 16:00"))
+            assertTrue(!fits(place, "2026-12-23 16:30"))
+        }
+        assertTrue(fits(street, "2026-12-23 16:59"))
+        val late = conditions(AvailableTime.HALF_DAY, 500).copy(departureEpochSeconds = TripClock.parse("2026-12-23 16:20"))
+        assertEquals(listOf(street), requireNotNull(RoutePlanner.automatic(late, listOf(garden, museum, street))).stops)
+        assertTrue(garden.openingWindows.isEmpty())
+    }
+
     @Test fun trailsAndTheWatersideAreForDaylightButStayTheUsersChoice() {
+        for (name in listOf("大棟山", "青龍嶺", "擎天崗", "大尖山風景區")) assertEquals(name, SpotKind.TRAIL, spot(name, 3.0, "新北市", "甲區").kind)
+        for (name in listOf("法鼓山", "乳姑山", "圓山大飯店", "龜山島")) assertTrue(name, spot(name, 3.0, "新北市", "甲區").kind != SpotKind.TRAIL)
         val trail = spot("山上步道", 3.0, "桃園市", "甲區")
         val waterfall = spot("深山瀑布", 4.0, "桃園市", "乙區")
         val street = spot("另一條老街", 5.0, "桃園市", "丙區")
@@ -126,15 +143,5 @@ class RecommendationTest {
         assertTrue(first.totalMinutes <= 480)
         val again = requireNotNull(RoutePlanner.automatic(conditions, spots, first.stops.map { it.id }.toSet()))
         assertTrue(again.stops.count { stop -> first.stops.any { it.id == stop.id } } <= 1)
-    }
-
-    @Test fun mergedCatalogueSkipsBuiltInSpotsAndIsReused() {
-        val builtIn = listOf(spot("甲", 1.0, "桃園市", "甲區").copy(id = "tw:1"))
-        val downloaded = listOf(spot("乙", 2.0, "桃園市", "乙區").copy(id = "ntpc:1"),
-            spot("甲", 1.0, "桃園市", "甲區"), spot("甲", 9.0, "臺北市", "甲區"))
-        val catalogue = SpotCatalogue()
-        val merged = catalogue.merge(builtIn, downloaded)
-        assertEquals(listOf("桃園市", "臺北市"), merged.map { it.city })
-        assertTrue(merged === catalogue.merge(builtIn, downloaded))
     }
 }

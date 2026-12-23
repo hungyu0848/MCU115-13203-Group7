@@ -5,7 +5,7 @@ import org.junit.Test
 
 class TripTitleTest {
     private fun stops(vararg addresses: String) = addresses.mapIndexed { index, address ->
-        PlanningCatalog.attractions.first().copy(id = "s$index", address = address)
+        SampleSpots.attractions.first().copy(id = "s$index", address = address)
     }
 
     @Test fun namesTheMostVisitedDistrict() {

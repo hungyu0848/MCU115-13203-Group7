@@ -25,7 +25,6 @@
     <string name="rest_remove">從規劃移除休息點</string>
     <string name="rest_route_stop">%1$d　%2$s（休息點）\n%3$s\n建議休息 %4$d 分鐘</string>
     <string name="route_map_description">景點位置圖：%1$s。地圖僅標示位置，不是道路導航。</string>
-    <string name="map_idle">預覽會連線至 OpenStreetMap。行程清單可離線查看。</string>
     <string name="map_loading">正在載入地圖…</string>
     <string name="map_ready">底圖已載入；0 為出發地，其餘數字對應參觀順序。</string>
     <string name="map_failed">地圖未完整載入，請稍後重試。行程清單仍可查看。</string>
@@ -52,7 +51,7 @@
     <string name="route_cost_admission">入場 NT$ %1$,d</string>
     <string name="route_cost_transport">交通 NT$ %1$,d</string>
     <string name="route_cost_meal">餐飲 NT$ %1$,d</string>
-    <string name="route_cost_unknown">另有 %1$d 個景點票價未確認</string>
+    <string name="route_cost_unknown">部分景點可能另收門票</string>
     <string name="route_leg">約 %1$s・%2$.1f km</string>
     <string name="route_stay_short">停留 %1$s</string>
     <string name="route_stay_about">停留約 %1$s</string>
@@ -61,7 +60,6 @@
     <string name="route_rest_short">休息 %1$s</string>
     <string name="route_fee_paid">入場 NT$ %1$,d</string>
     <string name="route_fee_free">免費入場</string>
-    <string name="route_fee_unknown">票價未確認</string>
     <string name="route_open_today">當天開放 %1$s</string>
     <string name="route_open_all_day">全天開放</string>
     <string name="route_hours_note">%1$d 個景點的營業時間未確認，出發前先查一下。</string>

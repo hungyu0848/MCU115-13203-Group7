@@ -11,7 +11,7 @@ class FavoriteSpotsTest {
         override fun list(accountId: Long) = rows.values.filter { it.accountId == accountId }
     }
 
-    private val spots = PlanningCatalog.attractions
+    private val spots = SampleSpots.attractions
 
     @Test fun keepsEveryDetailAndSeparatesAccounts() {
         val favorites = FavoriteSpots(FakeDao())
@@ -25,6 +25,16 @@ class FavoriteSpotsTest {
         assertEquals(listOf(spots[1]), favorites.list(2))
     }
 
+    @Test fun favouritesOfTheFormerBuiltInListStayUsable() {
+        val dao = FakeDao()
+        dao.put(FavoriteSpotEntity(1, "tw:Attraction_1", SavedTripCodec.encodeSpot(spots[0].copy(id = "tw:Attraction_1"))))
+        val favorites = FavoriteSpots(dao)
+        val kept = favorites.list(1).single()
+        assertEquals("ntpc:Attraction_1", kept.id)
+        favorites.set(1, kept, false)
+        assertEquals(emptyList<LocalAttraction>(), favorites.list(1))
+    }
+
     @Test fun unreadableRowDoesNotHideTheOthers() {
         val dao = FakeDao()
         dao.put(FavoriteSpotEntity(1, "broken", "{}"))
@@ -33,7 +43,7 @@ class FavoriteSpotsTest {
     }
 
     @Test fun listsNearestFirstWithCurrentDataAndKeepsSpotsMissingFromTheCatalogue() {
-        val departure = PlanningCatalog.departures.first()
+        val departure = SampleSpots.departures.first()
         val stale = spots[0].copy(visitMinutes = 5)
         val result = FavoriteSpots.arrange(listOf(spots[2], stale), listOf(spots[0]), departure, "")
         assertEquals(listOf(spots[0], spots[2]), result)

@@ -14,7 +14,7 @@ class RouteMapGeometryTest {
     }
 
     @Test fun viewportContainsEveryStopWithMarkerPaddingAndLoadsOnlyVisibleTiles() {
-        val points = PlanningCatalog.departures
+        val points = SampleSpots.departures
         val geometry = RouteMapGeometry.fit(points, 400.0, 280.0)
         points.forEach {
             val p = geometry.point(it)

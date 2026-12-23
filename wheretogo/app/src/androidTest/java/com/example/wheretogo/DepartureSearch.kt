@@ -10,8 +10,10 @@ import com.google.android.material.textfield.TextInputEditText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
-/** A built-in place, so the typed search also finds it without a network connection. */
-internal const val TEST_DEPARTURE = "紅樹林生態教育館"
+/** In the sample list, so the typed search finds it whatever the live services say. */
+internal val TEST_DEPARTURE = SampleSpots.departure.location.name
+
+internal fun useSampleSpots() = OnlineCatalogViewModel.use(SampleSpots.attractions + SampleSpots.departure)
 
 internal fun PlanningActivity.departureNames(): List<String> =
     findViewById<LinearLayout>(R.id.departure_results).let { list ->

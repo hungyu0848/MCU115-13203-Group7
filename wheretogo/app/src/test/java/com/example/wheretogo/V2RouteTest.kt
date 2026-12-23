@@ -27,7 +27,8 @@ class V2RouteTest {
         val closed = stop("closed", .01, 20).copy(details =
             AttractionDetails("臺北市", "", "", "UNKNOWN", "", listOf(OpeningWindow(127, 540, 1020)), true))
         val unknown = stop("unknown", .02, 45, known = false)
-        val known = stop("known", .03, 40, cost = 40)
+        val known = stop("known", .03, 40, cost = 40).copy(details =
+            AttractionDetails("臺北市", "", "", "UNKNOWN", "", listOf(OpeningWindow(127, 0, 1440)), true))
         val tooExpensive = stop("costly", .04, 20, cost = 60)
         val result = requireNotNull(RoutePlanner.automatic(conditions, listOf(closed, unknown, known, tooExpensive)))
         assertEquals(setOf("unknown", "known"), result.stops.map { it.id }.toSet())

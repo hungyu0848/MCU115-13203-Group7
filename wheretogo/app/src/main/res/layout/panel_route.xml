@@ -22,7 +22,7 @@
             android:paddingTop="@dimen/travel_space_xsmall" android:paddingBottom="@dimen/travel_space_xsmall"
             android:text="@string/map_chip" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" />
     </FrameLayout>
-    <TextView android:id="@+id/map_status" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:text="@string/map_idle" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" />
+    <TextView android:id="@+id/map_status" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/travel_space_small" android:textAppearance="@style/TextAppearance.WhereToGo.Supporting" android:accessibilityLiveRegion="polite" />
     <com.google.android.material.button.MaterialButton android:id="@+id/load_route_map" android:visibility="gone"
         style="@style/Widget.WhereToGo.Button.Outlined" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:text="@string/map_load" />

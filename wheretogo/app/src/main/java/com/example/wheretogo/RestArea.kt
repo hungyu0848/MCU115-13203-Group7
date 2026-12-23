@@ -2,16 +2,7 @@ package com.example.wheretogo
 
 /** Suggests one short break on the way, never on the route unless the user adds it. */
 internal object RestArea {
-    val stop = LocalAttraction(
-        id = "rest:sanzhi-visitor-centre",
-        location = Departure("三芝遊客中心", 25.24899, 121.50774),
-        address = "新北市三芝區埔坪里埔頭坑164-2號",
-        preferences = emptySet(),
-        visitMinutes = 15,
-        admissionTwd = 0,
-        sourceUrl = "https://newtaipei.travel/zh-tw/attractions/detail/109609"
-    )
-
+    const val MINUTES = 15
     private const val MOST_EXTRA_MINUTES = 15L
     // Below this nobody needs a break.
     private const val LEAST_RIDING_MINUTES = 20L
@@ -23,12 +14,12 @@ internal object RestArea {
     private class Option(val rest: LocalAttraction, val position: Int, val value: Double)
 
     /** Visitor centres, service areas and free parks close to the way, preferably halfway along a long ride. */
-    fun suggest(route: TripRoute, catalogue: List<LocalAttraction> = emptyList()): TripRoute? {
+    fun suggest(route: TripRoute, catalogue: List<LocalAttraction>): TripRoute? {
         if (route.stops.any { it.isRest } || route.travelMinutes + route.returnMinutes < LEAST_RIDING_MINUTES) return null
         val home = route.conditions.departure
         val points = listOf(home) + route.stops.map { it.location } + home
         val options = ArrayList<Option>()
-        for (place in listOf(stop) + catalogue.filter(::isRestPlace)) {
+        for (place in catalogue.filter(::isRestPlace)) {
             val from = points.map { PlanningCatalog.distanceKm(it, place.location) }
             // Next to a stop or the start, a break of its own makes no sense.
             if (from.min() < .25) continue
@@ -41,8 +32,7 @@ internal object RestArea {
         }
         options.sortBy { it.value }
         return options.asSequence().take(40).mapNotNull { option ->
-            val rest = if (option.rest.isRest) option.rest
-                else option.rest.copy(id = "rest:${option.rest.id}", visitMinutes = stop.visitMinutes, admissionTwd = 0)
+            val rest = option.rest.copy(id = "rest:${option.rest.id}", visitMinutes = MINUTES, admissionTwd = 0)
             val stops = route.stops.toMutableList().apply { add(option.position, rest) }
             (RoutePlanner.inOrder(route.conditions, stops) as? RouteResult.Ready)?.route
         }.firstOrNull { candidate ->

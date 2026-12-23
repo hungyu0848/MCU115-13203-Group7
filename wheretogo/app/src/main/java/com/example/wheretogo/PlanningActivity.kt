@@ -27,6 +27,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.TextView
@@ -63,18 +64,12 @@ class PlanningActivity : AppCompatActivity() {
     private lateinit var placeSearch: PlaceSearchViewModel
     private lateinit var favorites: FavoriteSpotsViewModel
     private lateinit var rain: RainViewModel
-    private lateinit var bundled: BundledAttractions
     private val favoritesMode get() =
         findViewById<RadioGroup>(R.id.spot_mode).checkedRadioButtonId == R.id.mode_favorites
-    private val localSpots get() = if (::bundled.isInitialized) bundled.spots.value ?: PlanningCatalog.attractions
-        else PlanningCatalog.attractions
     private val onlineSpots get() =
         (onlineCatalog.state.value as? OnlineCatalogViewModel.State.Ready)?.spots.orEmpty()
-    private val catalogue = SpotCatalogue()
-    private val allSpots get() = catalogue.merge(localSpots, onlineSpots)
     private val plannedBefore = mutableSetOf<String>()
     private val waitingCards = HashMap<LinearLayout, Runnable>()
-    private var restoreRouteWhenLoaded = false
     private var departureTime: Long? = System.currentTimeMillis() / 60_000 * 60
     private var explicitDepartureTime = false
     private val handler = Handler(Looper.getMainLooper())
@@ -91,8 +86,7 @@ class PlanningActivity : AppCompatActivity() {
         }
     }
     private val expandedSpotIds = mutableSetOf<String>()
-    private val selectedOnline = linkedMapOf<String, LocalAttraction>()
-    private var onlineQuery = ""
+    private val selectedSpots = linkedMapOf<String, LocalAttraction>()
     private var departureQuery = ""
     private var departureSearchOpen = false
     // Set when the user tried to go on without a departure, until one is chosen.
@@ -123,7 +117,6 @@ class PlanningActivity : AppCompatActivity() {
         internal const val EXTRA_FROM_PROFILE = "trips_from_profile"
     }
     private lateinit var weatherPanel: WeatherPanelController
-    private var departureIndex = -1
     private var showingSpots = false
     private var showingRoute = false
     private var showStepHeader = true
@@ -172,9 +165,8 @@ class PlanningActivity : AppCompatActivity() {
         favorites = ViewModelProvider(this)[FavoriteSpotsViewModel::class.java]
         rain = ViewModelProvider(this)[RainViewModel::class.java]
         if (!isGuest) favorites.load(accountId)
-        // Online-first: start the New Taipei catalogue download right away; built-in data stays as the fallback.
-        if (!intent.getBooleanExtra(EXTRA_SAVED_TRIPS, false)) onlineCatalog.load()
-        if (!savedMode || editingSaved) bundled = ViewModelProvider(this)[BundledAttractions::class.java]
+        // Every place comes from the official list, so start the download before it is needed.
+        if (!savedMode || editingSaved) onlineCatalog.load()
         if (savedInstanceState?.containsKey("departure_time") == true) {
             departureTime = savedInstanceState.getLong("departure_time").takeIf { it >= 0 }
         }
@@ -279,7 +271,7 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<View>(R.id.departure_search).setOnClickListener {
             hideKeyboard()
             departureQuery = departureQueryField.text.toString().trim()
-            if (departureQuery.isBlank()) renderDepartureSearch(R.string.online_keyword_required)
+            if (departureQuery.isBlank()) renderDepartureSearch(R.string.place_keyword_required)
             else {
                 onlineCatalog.load()
                 placeSearch.search(departureQuery)
@@ -323,31 +315,16 @@ class PlanningActivity : AppCompatActivity() {
                 if (favoritesMode && isGuest) askToSignIn(R.string.favorites_guest)
             }
         }
-        findViewById<View>(R.id.online_search).setOnClickListener {
-            hideKeyboard()
-            onlineQuery = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
-            val conditions = collectConditions(false) ?: return@setOnClickListener
-            if (onlineQuery.isBlank()) {
-                renderOnlineSpots(conditions, R.string.online_keyword_required)
-            } else {
-                ProjectRecords.usage(this, "online_search")
-                onlineCatalog.load()
-                renderOnlineSpots(conditions)
-            }
-        }
+        findViewById<View>(R.id.catalog_retry).setOnClickListener { onlineCatalog.load() }
         findViewById<MaterialButton>(R.id.arrange_route).setOnClickListener {
             ProjectRecords.usage(this, "arrange_route")
             arrangeRoute()
         }
         findViewById<View>(R.id.auto_route).setOnClickListener {
-            if (::bundled.isInitialized && bundled.spots.value == null) {
-                showRouteError(getString(R.string.v2_catalog_loading))
-                return@setOnClickListener
-            }
             val conditions = collectConditions(true) ?: return@setOnClickListener
             val rainy = rainLikely(conditions)
-            val route = RoutePlanner.automatic(conditions, allSpots, plannedBefore, rainy)
-                ?: RoutePlanner.automatic(conditions, allSpots, rainy = rainy)
+            val route = RoutePlanner.automatic(conditions, onlineSpots, plannedBefore, rainy)
+                ?: RoutePlanner.automatic(conditions, onlineSpots, rainy = rainy)
             if (route == null) showRouteError(getString(R.string.v2_auto_empty))
             else {
                 ProjectRecords.usage(this, "auto_arrange_route")
@@ -355,9 +332,8 @@ class PlanningActivity : AppCompatActivity() {
                 markDirty()
                 selectedIds.clear()
                 selectedIds.addAll(route.stops.map { it.id })
-                selectedOnline.clear()
-                val builtIn = localSpots.mapTo(HashSet()) { it.id }
-                route.stops.filterNot { it.id in builtIn }.associateByTo(selectedOnline) { it.id }
+                selectedSpots.clear()
+                route.stops.associateByTo(selectedSpots) { it.id }
                 showRoute(route)
             }
         }
@@ -393,11 +369,9 @@ class PlanningActivity : AppCompatActivity() {
             if ((!savedMode || editingSaved) && !showingRoute && !showingSpots && departureSearchOpen) renderDepartureSearch()
         }
         onlineCatalog.state.observe(this) {
-            if (showingSpots) collectConditions(false)?.let { conditions ->
-                renderOnlineSpots(conditions)
-                renderSpots(conditions)
-            }
-            else if ((!savedMode || editingSaved) && !showingRoute && departureSearchOpen) renderDepartureSearch()
+            if (showingSpots) collectConditions(false)?.let(::renderSpots)
+            else if (showingRoute) currentRoute?.let { renderRestArea(it, routeDetail || (savedMode && !editingSaved)) }
+            else if ((!savedMode || editingSaved) && departureSearchOpen) renderDepartureSearch()
         }
         favorites.state.observe(this) { state ->
             if (state.failed) {
@@ -411,19 +385,7 @@ class PlanningActivity : AppCompatActivity() {
                 renderSpots(conditions)
             }
         }
-        if (::bundled.isInitialized) observeBundled()
         if (savedMode && savedTrips.state.value?.records == null) savedTrips.load(accountId)
-    }
-
-    private fun observeBundled() {
-        bundled.spots.observe(this) {
-            if (restoreRouteWhenLoaded) {
-                restoreRouteWhenLoaded = false
-                arrangeRoute()
-            } else if (showingRoute) currentRoute?.let { renderRestArea(it, routeDetail || (savedMode && !editingSaved)) }
-            else if (showingSpots) collectConditions(false)?.let(::renderSpots)
-            else if (departureSearchOpen) renderDepartureSearch()
-        }
     }
 
     override fun onResume() {
@@ -495,7 +457,7 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     private fun collectConditions(showErrors: Boolean): TripConditions? {
-        val departure = onlineDeparture ?: PlanningCatalog.departures.getOrNull(departureIndex)
+        val departure = onlineDeparture
         if (departure == null) {
             if (showErrors) {
                 departureMissing = true
@@ -746,7 +708,6 @@ class PlanningActivity : AppCompatActivity() {
         onlineDeparture = value
         departureMissing = false
         rain.load(value)
-        departureIndex = -1
         findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice).setText(value.name, false)
         findViewById<TextInputLayout>(R.id.departure_layout).error = null
         setDepartureSearchOpen(false)
@@ -786,13 +747,11 @@ class PlanningActivity : AppCompatActivity() {
         val onlineResults = if (state is OnlineCatalogViewModel.State.Ready) {
             OnlineAttractions.departures(state.spots, departureQuery)
         } else emptyList()
-        val catalogue = (OnlineAttractions.departures(localSpots, departureQuery) + onlineResults)
-            .map { PlaceResult(it.location, it.address) }
-        val results = (found + catalogue).distinctBy { it.location.name }.take(15)
+        val results = (found + onlineResults.map { PlaceResult(it.location, it.address) }).distinctBy { it.location.name }.take(15)
         val searching = places is PlaceSearchViewModel.State.Loading && places.query == departureQuery
         val failed = places is PlaceSearchViewModel.State.Failed && places.query == departureQuery
         val status = hint ?: when {
-            // Built-in matches are listed at once, so say what the search itself is doing first.
+            // Matching attractions are listed at once, so say what the search itself is doing first.
             searching -> R.string.place_searching
             failed -> if (results.isEmpty()) R.string.departure_search_failed else R.string.departure_search_offline
             departureMissing && departureQuery.isBlank() -> R.string.departure_search_first
@@ -842,7 +801,6 @@ class PlanningActivity : AppCompatActivity() {
         rain.load(conditions.departure)
         renderConditionsSummary(conditions)
         renderSpots(conditions)
-        renderOnlineSpots(conditions)
         findViewById<View>(R.id.planning_root).scrollTo(0, 0)
     }
 
@@ -860,23 +818,31 @@ class PlanningActivity : AppCompatActivity() {
         }
     }
 
-    /** Only while the larger online list is on its way or out of reach; planning works in the meantime. */
+    /** Only while the list is on its way or out of reach; nothing can be suggested until it is here. */
     private fun renderCatalogStatus() {
-        val status = if (favoritesMode) null else when (onlineCatalog.state.value) {
-            OnlineCatalogViewModel.State.Loading -> R.string.online_loading_more
-            OnlineCatalogViewModel.State.Failed -> R.string.online_offline_fallback
+        val state = onlineCatalog.state.value
+        val savedAt = (state as? OnlineCatalogViewModel.State.Ready)?.savedAt
+        val updating = (state as? OnlineCatalogViewModel.State.Ready)?.updating == true
+        val status = when {
+            favoritesMode -> null
+            state == OnlineCatalogViewModel.State.Loading -> getString(R.string.catalog_loading)
+            state == OnlineCatalogViewModel.State.Failed -> getString(R.string.catalog_failed)
+            savedAt != null -> getString(if (updating) R.string.catalog_updating else R.string.catalog_saved, TripClock.format(savedAt))
             else -> null
         }
         findViewById<TextView>(R.id.catalog_source).apply {
-            text = status?.let { getString(it) }.orEmpty()
+            text = status.orEmpty()
             isVisible = status != null
         }
+        findViewById<View>(R.id.catalog_retry).isVisible = !favoritesMode &&
+            (state == OnlineCatalogViewModel.State.Failed || (savedAt != null && !updating))
     }
 
     private fun renderSpots(conditions: TripConditions) {
         renderCatalogStatus()
         val query = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
-        val spots = allSpots
+        val spots = onlineSpots
+        val ready = onlineCatalog.state.value is OnlineCatalogViewModel.State.Ready
         val recommended = if (favoritesMode) emptyList() else PlanningCatalog.recommend(conditions, query, spots, rainLikely(conditions))
         val results = if (query.isBlank()) recommended else (recommended + spots.filter {
             PlanningCatalog.matches(it, query) && PlanningCatalog.distanceKm(conditions.departure, it.location) > .05
@@ -885,7 +851,7 @@ class PlanningActivity : AppCompatActivity() {
         val empty = findViewById<TextView>(R.id.spots_empty)
         findViewById<TextView>(R.id.spots_heading).setText(
             if (favoritesMode) R.string.mode_favorites else R.string.local_catalog_label)
-        findViewById<View>(R.id.auto_route).isVisible = !favoritesMode
+        findViewById<View>(R.id.auto_route).isVisible = !favoritesMode && ready
         if (favoritesMode) {
             // Everything the user kept, even past the time or budget; the route page warns about those.
             val kept = favorites.state.value?.spots
@@ -901,33 +867,11 @@ class PlanningActivity : AppCompatActivity() {
             return
         }
         empty.setText(R.string.spots_empty)
-        empty.isVisible = results.isEmpty()
-        val cards = ((draftOrder.filterNot { it.isRest || it.id.startsWith(OnlineAttractions.PREFIX) } + localSpots +
-            selectedOnline.values).filter { it.id in selectedIds } +
+        empty.isVisible = ready && results.isEmpty()
+        val cards = ((selectedSpots.values + draftOrder.filterNot { it.isRest }).filter { it.id in selectedIds } +
             results.take(35)).distinctBy { it.id }
         renderSpotCards(list, conditions, cards)
         renderCount()
-    }
-
-    private fun renderOnlineSpots(conditions: TripConditions, hint: Int? = null) {
-        val state = onlineCatalog.state.value
-        val results = if (state is OnlineCatalogViewModel.State.Ready) {
-            OnlineAttractions.search(state.spots, onlineQuery, conditions.departure)
-        } else emptyList()
-        val status = hint ?: when {
-            onlineQuery.isBlank() -> null
-            state == OnlineCatalogViewModel.State.Loading -> R.string.online_loading
-            state == OnlineCatalogViewModel.State.Failed -> R.string.online_failed
-            state !is OnlineCatalogViewModel.State.Ready -> null
-            results.isEmpty() -> R.string.online_empty
-            else -> null
-        }
-        findViewById<TextView>(R.id.online_status).apply {
-            visibility = if (status == null) View.GONE else View.VISIBLE
-            text = status?.let { getString(it) }.orEmpty()
-        }
-        val list = findViewById<LinearLayout>(R.id.online_spot_list)
-        renderSpotCards(list, conditions, (selectedOnline.values + results).distinctBy { it.id })
     }
 
     private fun renderSpotCards(list: LinearLayout, conditions: TripConditions, spots: List<LocalAttraction>) {
@@ -957,8 +901,6 @@ class PlanningActivity : AppCompatActivity() {
     }
 
     private fun bindSpotCard(card: View, conditions: TripConditions, spot: LocalAttraction) {
-        // Spots outside the built-in catalogue must be kept with the draft.
-        val external = localSpots.none { it.id == spot.id }
         if (card.tag != spot.id) card.clearFocus()
         card.tag = spot.id
         val check = card.findViewById<MaterialCheckBox>(R.id.spot_checked)
@@ -974,7 +916,7 @@ class PlanningActivity : AppCompatActivity() {
                 selectedIds.remove(spot.id)
                 draftOrder = draftOrder.filterNot { it.id == spot.id }
             }
-            if (!checked) selectedOnline.remove(spot.id) else if (external) selectedOnline[spot.id] = spot
+            if (checked) selectedSpots[spot.id] = spot else selectedSpots.remove(spot.id)
             markDirty()
             renderCount()
         }
@@ -982,7 +924,7 @@ class PlanningActivity : AppCompatActivity() {
         val distance = PlanningCatalog.distanceKm(conditions.departure, spot.location)
         val address = spot.address.ifBlank { getString(R.string.online_no_address) }
         val fee = when {
-            !spot.feeKnown -> getString(R.string.spot_fee_unknown)
+            !spot.feeKnown -> ""
             spot.isPaid -> getString(R.string.spot_fee, spot.admissionTwd)
             else -> getString(R.string.route_fee_free)
         }
@@ -990,7 +932,7 @@ class PlanningActivity : AppCompatActivity() {
             listOf(address, preferenceIds.filterValues { it in spot.preferences }.keys
                 .joinToString("・") { getString(preferenceNames.getValue(it)) },
                 getString(R.string.spot_summary, distance, getString(
-                    if (isEstimated(spot)) R.string.spot_stay_about else R.string.spot_stay, spot.visitMinutes), fee))
+                    if (isEstimated(spot)) R.string.spot_stay_about else R.string.spot_stay, spot.visitMinutes)), fee)
                 .filter { it.isNotBlank() }.joinToString("\n")
 
         val details = card.findViewById<TextView>(R.id.spot_details)
@@ -1066,7 +1008,7 @@ class PlanningActivity : AppCompatActivity() {
     private fun arrangeRoute() {
         val conditions = collectConditions(false)
         if (conditions == null) { showConditions(); collectConditions(true); return }
-        val selected = (draftOrder + localSpots + selectedOnline.values).distinctBy { it.id }
+        val selected = (draftOrder + selectedSpots.values).distinctBy { it.id }
             .filter { it.id in selectedIds && !it.isRest }
         if (selected.size != selectedIds.size) {
             selectedIds.retainAll(selected.map { it.id }.toSet())
@@ -1224,12 +1166,11 @@ class PlanningActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.route_cost_title).setText(
             if (onlyTickets(route)) R.string.route_cost_title_tickets else R.string.route_cost_title)
-        val unknownFees = route.stops.count { !it.feeKnown }
         findViewById<TextView>(R.id.route_cost_details).text = listOfNotNull(
             getString(R.string.route_cost_admission, route.admissionTwd),
             route.conditions.transportCostTwd?.let { getString(R.string.route_cost_transport, it) },
             route.conditions.mealCostTwd?.let { getString(R.string.route_cost_meal, it) }).joinToString("・") +
-            if (unknownFees > 0) "\n" + getString(R.string.route_cost_unknown, unknownFees) else ""
+            if (route.stops.any { !it.isRest && !it.feeKnown }) "\n" + getString(R.string.route_cost_unknown) else ""
     }
 
     private fun onlyTickets(route: TripRoute) =
@@ -1310,15 +1251,11 @@ class PlanningActivity : AppCompatActivity() {
             else -> R.string.route_stay_short
         }, duration(stop.visitMinutes.toLong()))
         row.findViewById<TextView>(R.id.route_stop_fee).apply {
-            isVisible = !stop.isRest
-            text = when {
-                !stop.feeKnown -> getString(R.string.route_fee_unknown)
-                stop.isPaid -> getString(R.string.route_fee_paid, stop.admissionTwd)
-                else -> getString(R.string.route_fee_free)
-            }
-            setBackgroundResource(if (stop.feeKnown) R.drawable.travel_chip else R.drawable.travel_chip_muted)
-            setTextColor(getColor(if (stop.isPaid) R.color.travel_primary
-                else if (stop.feeKnown) R.color.travel_text else R.color.travel_secondary_text))
+            // An unknown price is left out rather than shown as free.
+            isVisible = !stop.isRest && stop.feeKnown
+            text = if (stop.isPaid) getString(R.string.route_fee_paid, stop.admissionTwd) else getString(R.string.route_fee_free)
+            setBackgroundResource(R.drawable.travel_chip)
+            setTextColor(getColor(if (stop.isPaid) R.color.travel_primary else R.color.travel_text))
         }
         val hours = arrival?.takeUnless { stop.isRest }?.let { TripClock.hoursOn(stop, it) }?.let { today ->
             if (today.isEmpty()) getString(R.string.route_open_all_day)
@@ -1379,7 +1316,7 @@ class PlanningActivity : AppCompatActivity() {
     private fun renderRestArea(route: TripRoute, detail: Boolean) {
         val added = route.stops.firstOrNull { it.isRest }
         val canEdit = !savedMode || editingSaved
-        val suggestion = if (added == null && canEdit) RestArea.suggest(route, allSpots) else null
+        val suggestion = if (added == null && canEdit) RestArea.suggest(route, onlineSpots) else null
         val proposed = suggestion?.stops?.firstOrNull { it.isRest }
         val controls = findViewById<View>(R.id.rest_controls)
         controls.visibility = if (!detail && (added != null || proposed != null)) View.VISIBLE else View.GONE
@@ -1400,7 +1337,7 @@ class PlanningActivity : AppCompatActivity() {
 
     private fun routeEstimateMethod(route: TripRoute): String {
         val method = getString(R.string.route_estimate_note)
-        return if (route.stops.any { !it.feeKnown }) {
+        return if (route.stops.any { !it.isRest && !it.feeKnown }) {
             method + "\n" + getString(R.string.online_budget_note)
         } else method
     }
@@ -1456,7 +1393,11 @@ class PlanningActivity : AppCompatActivity() {
             setSingleLine()
             setSelection(text?.length ?: 0)
         }
-        val dialog = MaterialAlertDialogBuilder(this).setTitle(title).setView(field)
+        val dialog = MaterialAlertDialogBuilder(this).setTitle(title).setView(FrameLayout(this).apply {
+            val gutter = resources.getDimensionPixelSize(R.dimen.travel_page_gutter)
+            setPadding(gutter, 0, gutter, 0)
+            addView(field)
+        })
             .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, null).create()
         dialog.setOnShowListener {
             dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
@@ -1526,7 +1467,7 @@ class PlanningActivity : AppCompatActivity() {
         draftOrder = stops
         selectedIds.clear()
         selectedIds.addAll(stops.filterNot { it.isRest }.map { it.id })
-        selectedOnline.keys.retainAll(selectedIds)
+        selectedSpots.keys.retainAll(selectedIds)
         val root = findViewById<View>(R.id.planning_root)
         val y = root.scrollY
         showRoute(calculated)
@@ -1541,10 +1482,7 @@ class PlanningActivity : AppCompatActivity() {
 
     private fun startSavedEdit() {
         val route = currentRoute ?: return
-        if (!::bundled.isInitialized) {
-            bundled = ViewModelProvider(this)[BundledAttractions::class.java]
-            observeBundled()
-        }
+        onlineCatalog.load()
         editingSaved = true
         legacyEstimate = false
         dirty = false
@@ -1574,8 +1512,8 @@ class PlanningActivity : AppCompatActivity() {
         draftOrder = route.stops
         selectedIds.clear()
         selectedIds.addAll(route.stops.filterNot { it.isRest }.map { it.id })
-        selectedOnline.clear()
-        route.stops.filter { it.id.startsWith(OnlineAttractions.PREFIX) }.associateByTo(selectedOnline) { it.id }
+        selectedSpots.clear()
+        route.stops.filterNot { it.isRest }.associateByTo(selectedSpots) { it.id }
         resolved(RoutePlanner.inOrder(conditions, route.stops))?.let(::showRoute)
     }
 
@@ -1781,7 +1719,6 @@ class PlanningActivity : AppCompatActivity() {
                     route.conditions, draftOrder, estimate, outboundOnly = true)))
             }
         }
-        outState.putString("online_query", onlineQuery)
         outState.putString("departure_query_submitted", departureQuery)
         outState.putBoolean("departure_search_open", departureSearchOpen)
         onlineDeparture?.let { departure ->
@@ -1792,11 +1729,10 @@ class PlanningActivity : AppCompatActivity() {
             })
         }
         outState.putBundle("selected_online", Bundle().apply {
-            selectedOnline.forEach { (id, spot) ->
+            selectedSpots.forEach { (id, spot) ->
                 putString(id, SavedTripCodec.encodeSpot(spot))
             }
         })
-        outState.putInt("departure", departureIndex)
         outState.putLong("departure_time", departureTime ?: -1)
         outState.putBoolean("departure_explicit", explicitDepartureTime)
         outState.putString("meal_cost", findViewById<TextInputEditText>(R.id.meal_cost).text.toString())
@@ -1822,7 +1758,6 @@ class PlanningActivity : AppCompatActivity() {
                 currentRoute = resolved(RoutePlanner.inOrder(snapshot.conditions, draftOrder))
             }
         }
-        onlineQuery = state.getString("online_query", "")
         departureQuery = state.getString("departure_query_submitted", "")
         state.getBundle("online_departure")?.let { stored ->
             stored.getString("name")?.let { name ->
@@ -1833,14 +1768,11 @@ class PlanningActivity : AppCompatActivity() {
         state.getBundle("selected_online")?.let { spots ->
             spots.keySet().forEach { id ->
                 val payload = spots.getString(id) ?: return@forEach
-                runCatching { SavedTripCodec.decodeSpot(payload) }.getOrNull()?.let { selectedOnline[id] = it }
+                runCatching { SavedTripCodec.decodeSpot(payload) }.getOrNull()?.let { selectedSpots[id] = it }
             }
         }
-        departureIndex = state.getInt("departure", -1)
-        val departure = onlineDeparture ?: PlanningCatalog.departures.getOrNull(departureIndex)
-        if (departure != null) {
-            findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice)
-                .setText(departure.name, false)
+        onlineDeparture?.let {
+            findViewById<MaterialAutoCompleteTextView>(R.id.departure_choice).setText(it.name, false)
         }
         findViewById<RadioGroup>(R.id.time_choices).check(state.getInt("time", R.id.time_half))
         findViewById<ChipGroup>(R.id.budget_choices).check(state.getInt("budget", R.id.budget_500))
@@ -1852,11 +1784,7 @@ class PlanningActivity : AppCompatActivity() {
         expandedSpotIds.addAll(state.getStringArrayList("expanded_spots").orEmpty())
         findViewById<TextInputEditText>(R.id.spot_query).setText(state.getString("query", ""))
         if (state.getBoolean("favorites_mode")) findViewById<RadioGroup>(R.id.spot_mode).check(R.id.mode_favorites)
-        val missingBuiltIn = selectedIds.any { id -> id.startsWith("tw:") && draftOrder.none { it.id == id } }
-        if (state.getBoolean("route") && missingBuiltIn && bundled.spots.value == null) {
-            restoreRouteWhenLoaded = true
-            collectConditions(false)?.let { showSpots(it) }
-        } else if (state.getBoolean("route")) arrangeRoute()
+        if (state.getBoolean("route")) arrangeRoute()
         else if (state.getBoolean("spots")) collectConditions(false)?.let { showSpots(it) }
     }
 }
