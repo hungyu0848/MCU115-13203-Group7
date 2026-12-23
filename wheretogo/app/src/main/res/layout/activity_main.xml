@@ -22,7 +22,7 @@
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"
                 android:scaleType="centerCrop"
-                android:src="@drawable/travel_hero" />
+                android:src="@drawable/travel_hero_auth" />
 
             <View
                 android:layout_width="match_parent"

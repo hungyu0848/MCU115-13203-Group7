@@ -10,7 +10,7 @@
     <color name="travel_secondary_text">#66707A</color>
     <color name="travel_outline">#D3D9DE</color>
     <color name="travel_control_outline">#798795</color>
-    <!-- Bridge red from the hero photo: only the page's main button and kept favourites. -->
+    <!-- Red, like the lighthouse in the hero photo: only the page's main button and kept favourites. -->
     <color name="travel_accent">#C2412D</color>
     <!-- Reminders and errors are amber, so red never reads as a warning. -->
     <color name="travel_error">#A35200</color>
