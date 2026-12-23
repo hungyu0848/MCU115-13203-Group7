@@ -17,7 +17,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.doOnPreDraw
+import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModelProvider
 import com.example.wheretogo.auth.AccountRules
@@ -100,6 +102,8 @@ class MainActivity : AppCompatActivity() {
             })
             setContentView(if (state.page == AuthPage.SESSION) R.layout.activity_session else R.layout.activity_main)
             findViewById<View>(R.id.main).applyTravelInsets(padTop = state.page == AuthPage.SESSION)
+            // The forms start with a photo behind the status bar.
+            useDarkStatusIcons(state.page == AuthPage.SESSION)
             if (state.page == AuthPage.SESSION) {
                 focusHomeHeading()
                 findViewById<MaterialButton>(R.id.header_profile).apply {
@@ -111,7 +115,8 @@ class MainActivity : AppCompatActivity() {
                 recentTrips.loadRecent(SavedTripViewModel.activeAccountId(this))
                 findViewById<MaterialButton>(R.id.start_planning).setOnClickListener {
                     ProjectRecords.usage(this, "start_planning")
-                    startActivity(Intent(this, PlanningActivity::class.java))
+                    // A double tap must not open two plans.
+                    startActivity(Intent(this, PlanningActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 }
                 bindTravelNavigation(R.id.nav_home) { id ->
                     when (id) {
@@ -264,8 +269,17 @@ class MainActivity : AppCompatActivity() {
             Intent(context, MainActivity::class.java).putExtra(EXTRA_SIGN_IN, true)
     }
 
+    private fun useDarkStatusIcons(dark: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark
+    }
+
     private fun configureForm(page: AuthPage) {
         val register = page == AuthPage.REGISTER
+        // With the keyboard open the photo can scroll away and leave the light page behind the icons.
+        val photo = resources.getDimensionPixelSize(R.dimen.travel_auth_hero_height) -
+            resources.getDimensionPixelSize(R.dimen.travel_hero_fade_height)
+        findViewById<NestedScrollView>(R.id.main).setOnScrollChangeListener(
+            NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ -> useDarkStatusIcons(scrollY > photo) })
         findViewById<TextView>(R.id.form_title).setText(if (register) R.string.register_title else R.string.login_title)
         findViewById<TextView>(R.id.form_subtitle).setText(if (register) R.string.register_subtitle else R.string.login_subtitle)
         findViewById<View>(R.id.confirmation_layout).visibility = if (register) View.VISIBLE else View.GONE

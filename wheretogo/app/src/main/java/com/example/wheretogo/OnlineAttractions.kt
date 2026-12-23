@@ -180,18 +180,16 @@ internal object OnlineAttractions {
     }
 
     fun departures(catalogue: List<LocalAttraction>, query: String): List<LocalAttraction> {
-        val keyword = query.trim()
+        val keyword = query.trim().replace('台', '臺')
         return matching(catalogue, keyword)
-            .sortedWith(compareByDescending<LocalAttraction> { it.location.name.equals(keyword, true) }
+            .sortedWith(compareByDescending<LocalAttraction> { it.location.name.replace('台', '臺').equals(keyword, true) }
                 .thenBy { it.location.name }.thenBy { it.id })
             .take(12)
             .toList()
     }
 
     private fun matching(catalogue: List<LocalAttraction>, query: String): Sequence<LocalAttraction> {
-        val keyword = query.trim()
-        if (keyword.isEmpty()) return emptySequence()
-        return catalogue.asSequence()
-            .filter { it.location.name.contains(keyword, true) || it.address.contains(keyword, true) }
+        if (query.isBlank()) return emptySequence()
+        return catalogue.asSequence().filter { PlanningCatalog.matches(it, query) }
     }
 }

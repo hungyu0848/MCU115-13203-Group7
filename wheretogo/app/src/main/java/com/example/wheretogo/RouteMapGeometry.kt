@@ -25,6 +25,37 @@ data class RouteMapGeometry(val zoom: Int, val left: Double, val top: Double, va
     }
 
     companion object {
+        /** Kept free around the outermost points, for whole markers and the labels in the corners. */
+        const val PADDING = 40.0
+
+        /** Pushes markers apart until they are [gap] away from each other, as far as the map has room. */
+        fun spread(points: List<MapPoint>, gap: Double, width: Double, height: Double): List<MapPoint> {
+            val x = DoubleArray(points.size) { points[it].x }
+            val y = DoubleArray(points.size) { points[it].y }
+            fun move(index: Int, dx: Double, dy: Double) {
+                x[index] = (x[index] + dx).coerceIn(PADDING, width - PADDING)
+                y[index] = (y[index] + dy).coerceIn(PADDING, height - PADDING)
+            }
+            for (round in 0 until 200) {
+                var moved = false
+                for (a in x.indices) for (b in a + 1 until x.size) {
+                    val dx = x[b] - x[a]
+                    val dy = y[b] - y[a]
+                    val distance = hypot(dx, dy)
+                    if (distance >= gap - .1) continue
+                    moved = true
+                    val push = (gap - distance) / 2
+                    // Points in the same spot have no direction of their own, so each gets a fixed one.
+                    val ux = if (distance < .001) cos(b * 2.4) else dx / distance
+                    val uy = if (distance < .001) sin(b * 2.4) else dy / distance
+                    move(a, -ux * push, -uy * push)
+                    move(b, ux * push, uy * push)
+                }
+                if (!moved) break
+            }
+            return points.indices.map { MapPoint(x[it], y[it]) }
+        }
+
         fun normalized(location: Departure): MapPoint {
             val latitude = Math.toRadians(location.latitude.coerceIn(-85.05112878, 85.05112878))
             return MapPoint((location.longitude + 180) / 360,
@@ -38,7 +69,7 @@ data class RouteMapGeometry(val zoom: Int, val left: Double, val top: Double, va
             val minY = units.minOf { it.y }; val maxY = units.maxOf { it.y }
             val zoom = (16 downTo 0).firstOrNull { z ->
                 val world = 256.0 * (1 shl z)
-                (maxX - minX) * world <= width - 80 && (maxY - minY) * world <= height - 80
+                (maxX - minX) * world <= width - 2 * PADDING && (maxY - minY) * world <= height - 2 * PADDING
             } ?: 0
             val world = 256.0 * (1 shl zoom)
             return RouteMapGeometry(zoom, (minX + maxX) / 2 * world - width / 2,

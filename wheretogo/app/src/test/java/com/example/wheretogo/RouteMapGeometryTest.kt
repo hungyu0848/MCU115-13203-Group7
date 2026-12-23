@@ -25,6 +25,19 @@ class RouteMapGeometryTest {
         assertTrue(geometry.tiles().all { it.x in 0 until (1 shl geometry.zoom) && it.y in 0 until (1 shl geometry.zoom) })
     }
 
+    @Test fun markersThatWouldCoverEachOtherMoveApartInsideTheMap() {
+        val far = MapPoint(250.0, 150.0)
+        val crowded = listOf(MapPoint(40.0, 40.0), MapPoint(46.0, 43.0), MapPoint(46.0, 43.0), MapPoint(60.0, 41.0), far)
+        val spread = RouteMapGeometry.spread(crowded, 36.0, 320.0, 220.0)
+        for (a in spread.indices) for (b in a + 1 until spread.size) {
+            assertTrue("$a-$b", Math.hypot(spread[a].x - spread[b].x, spread[a].y - spread[b].y) >= 35.8)
+        }
+        assertTrue(spread.all { it.x in 40.0..280.0 && it.y in 40.0..180.0 })
+        assertEquals(far, spread.last())
+        assertEquals(listOf(far), RouteMapGeometry.spread(listOf(far), 36.0, 320.0, 220.0))
+        assertTrue(RouteMapGeometry.spread(emptyList(), 36.0, 320.0, 220.0).isEmpty())
+    }
+
     @Test fun coincidentPointsAndDatelineDoNotProduceInvalidTiles() {
         val point = Departure("point", 25.0, 121.0)
         val geometry = RouteMapGeometry.fit(listOf(point, point), 360.0, 280.0)

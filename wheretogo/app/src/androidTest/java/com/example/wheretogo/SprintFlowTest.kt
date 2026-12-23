@@ -73,8 +73,10 @@ class SprintFlowTest {
                 activity.findViewById<View>(R.id.route_details).performClick()
                 assertTrue(activity.visible(R.id.save_trip))
                 assertTrue(activity.visible(R.id.route_return))
-                activity.findViewById<View>(R.id.save_trip).performClick()
             }
+            // Saving ignores the second half of a double tap on the button that opens the details.
+            SystemClock.sleep(1_000)
+            planning.onActivity { it.findViewById<View>(R.id.save_trip).performClick() }
             // A guest is asked to sign in; the plan stays and is saved afterwards.
             onView(withText(R.string.sign_in_or_register)).inRoot(isDialog()).perform(click())
             awaitSignIn("sign-in form") { it.visible(R.id.submit) && it.findViewById<View>(R.id.submit).isEnabled }

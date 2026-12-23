@@ -12,7 +12,6 @@ import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
 import androidx.test.espresso.action.ViewActions.replaceText
-import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,7 +27,6 @@ import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.hamcrest.Matchers.allOf
 
 /** Run with an existing QA session; does not create accounts, log out, or clear data. */
 @RunWith(AndroidJUnit4::class)
@@ -42,9 +40,16 @@ class PlanningFlowTest {
             awaitFocusedActivity(PlanningActivity::class.java)
             onView(withId(R.id.departure_choice)).perform(click())
             onView(withId(R.id.departure_query)).perform(replaceText(TEST_DEPARTURE.take(3)), pressImeActionButton())
-            awaitDeparture(scenario) { TEST_DEPARTURE in it.departureNames() }
-            onView(allOf(withId(R.id.place_name), withText(TEST_DEPARTURE))).perform(scrollTo(), click())
+            // Offline the search ends with a notice, and the built-in match is still listed.
+            awaitDeparture(scenario) {
+                val status = it.findViewById<TextView>(R.id.departure_search_status).text.toString()
+                status != it.getString(R.string.place_searching) && TEST_DEPARTURE in it.departureNames()
+            }
             scenario.onActivity { activity ->
+                // The attraction download can still rebuild the list, so find and tap the row in one step.
+                val row = activity.departureNames().indexOf(TEST_DEPARTURE)
+                assertTrue("$TEST_DEPARTURE is no longer listed", row >= 0)
+                assertTrue(activity.findViewById<LinearLayout>(R.id.departure_results).getChildAt(row).performClick())
                 activity.findViewById<View>(R.id.conditions_next).performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.spots_panel).visibility)
                 assertTrue(activity.findViewById<TextView>(R.id.conditions_summary).text
@@ -61,9 +66,12 @@ class PlanningFlowTest {
             onView(withId(R.id.departure_query)).perform(replaceText("淡水老街"), pressImeActionButton())
             var failed = false
             awaitDeparture(scenario) {
-                failed = it.findViewById<TextView>(R.id.departure_search_status).text.toString() ==
-                    it.getString(R.string.departure_search_failed)
-                failed || it.departureNames().any { name -> name.contains("淡水") }
+                val status = it.findViewById<TextView>(R.id.departure_search_status).text.toString()
+                failed = status == it.getString(R.string.departure_search_failed) ||
+                    status == it.getString(R.string.departure_search_offline)
+                // Built-in matches show at once, so wait until the online search is done.
+                failed || (status != it.getString(R.string.place_searching) &&
+                    it.departureNames().any { name -> name.contains("淡水") })
             }
             assumeFalse("Place search service unavailable", failed)
         }

@@ -40,6 +40,14 @@ class OnlineAttractionsTest {
         assertEquals(setOf(exact, related), OnlineAttractions.departures(listOf(related, exact), "三芝區").toSet())
     }
 
+    @Test fun departureSearchTreatsBothWaysOfWritingTaiAlike() {
+        val museum = PlanningCatalog.attractions.first().copy(id = "ntpc:museum",
+            location = Departure("臺北市立美術館", 25.07, 121.52), address = "臺北市中山區中山北路")
+        val park = museum.copy(id = "ntpc:park", location = Departure("二二八公園", 25.04, 121.51), address = "臺北市中正區")
+        assertEquals(setOf(museum, park), OnlineAttractions.departures(listOf(park, museum), "台北").toSet())
+        assertEquals(listOf(museum), OnlineAttractions.departures(listOf(park, museum), " 台北市立美術館 "))
+    }
+
     @Test fun placeSearchReadsNominatimRows() {
         val places = PlaceSearch.parse("""[
             {"lat":"25.0478","lon":"121.5170","name":"臺北車站","display_name":"臺北車站, 黎明里, 中正區, 臺北市, 100, 臺灣"},

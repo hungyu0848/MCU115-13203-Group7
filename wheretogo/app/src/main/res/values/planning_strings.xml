@@ -30,6 +30,7 @@
     <string name="departure_search">搜尋地點</string>
     <string name="departure_search_empty">找不到這個地點，換個關鍵字試試。</string>
     <string name="departure_search_failed">目前無法搜尋，請確認網路後再試。</string>
+    <string name="departure_search_offline">連不上地點搜尋，先列出符合的景點。</string>
     <string name="departure_search_found">還差一步：從下方搜尋結果點選出發地。</string>
     <string name="departure_search_first">請先搜尋並點選出發地。</string>
     <string name="preference_label">景點偏好</string>
@@ -59,7 +60,7 @@
     <string name="online_found">來源：交通部觀光署。</string>
     <string name="online_no_address">官方資料未提供地址</string>
     <string name="online_budget_note">部分景點的入場費仍待確認。預算合計涵蓋已知費用，可出發前查詢官方資訊。</string>
-    <string name="online_route_stop">%1$d　%2$s\n%3$s\n預設停留 %4$d 分鐘 · 入場費未確認</string>
+    <string name="online_route_stop">%1$d　%2$s\n%3$s\n預設停留 %4$d 分鐘 · 票價未確認</string>
     <string name="online_route_summary">%1$d 站 · 參觀順序\n交通粗估 %2$d 分鐘 + 停留 %3$d 分鐘\n合計約 %4$d 分鐘 · 已知入場費 NT$ %5$d／人（部分費用待確認）</string>
     <string name="estimate_note">景點依直線距離 × 1.5、平均 45 km/h 分別試算往返時間。預算涵蓋已知入場費和你填寫的交通預留額。多點行程的全程時間與費用會在安排順序時重新檢查。</string>
     <string name="spot_photos">查看照片</string>
@@ -69,8 +70,8 @@
     <string name="spot_stay">停留 %1$d 分</string>
     <string name="spot_stay_about">停留約 %1$d 分</string>
     <string name="conditions_rain">降雨機率 %1$d%%，室內景點優先</string>
-    <string name="spot_fee">NT$&#160;%1$d</string>
-    <string name="spot_fee_unknown">入場費未知</string>
+    <string name="spot_fee">入場 NT$&#160;%1$d</string>
+    <string name="spot_fee_unknown">票價未確認</string>
     <string name="spot_fee_note">票價說明：%1$s</string>
     <string name="spot_more">詳情</string>
     <string name="spot_less">收起</string>
@@ -97,7 +98,8 @@
     <string name="favorite_removed">已取消收藏</string>
     <string name="favorite_undo">復原</string>
     <string name="online_included">另含北部線上景點 %1$d 筆。</string>
-    <string name="online_offline_fallback">目前無法連線，先以內建景點推薦。</string>
+    <string name="online_offline_fallback">連不上網路，先用內建景點。</string>
+    <string name="online_loading_more">正在載入更多景點…</string>
     <string name="place_searching">搜尋中…</string>
     <string name="duration_minutes">%1$d 分鐘</string>
     <string name="duration_hours">%1$d 小時</string>

@@ -23,6 +23,7 @@ import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.os.LocaleList
+import android.os.SystemClock
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -113,8 +114,10 @@ class PlanningActivity : AppCompatActivity() {
     private var dirty = false
     private var legacyEstimate = false
     private var draftOrder = emptyList<LocalAttraction>()
+    private var detailsOpenedAt = -DOUBLE_TAP_MILLIS
 
     companion object {
+        private const val DOUBLE_TAP_MILLIS = 700L
         const val EXTRA_SAVED_TRIPS = "show_saved_trips"
         const val EXTRA_TRIP_ID = "saved_trip_id"
         internal const val EXTRA_FROM_PROFILE = "trips_from_profile"
@@ -188,6 +191,8 @@ class PlanningActivity : AppCompatActivity() {
         configurePlaceSearch(departureQueryField, R.id.departure_search)
         configurePlaceSearch(findViewById(R.id.spot_query), R.id.spot_search)
         findViewById<View>(R.id.save_trip).setOnClickListener {
+            // This button takes the place of the one that opens the details, so a double tap there lands here.
+            if (SystemClock.elapsedRealtime() - detailsOpenedAt < DOUBLE_TAP_MILLIS) return@setOnClickListener
             val route = currentRoute ?: return@setOnClickListener
             if (isGuest) {
                 askToSignIn(R.string.sign_in_to_save) { pendingSave = true }
@@ -216,7 +221,7 @@ class PlanningActivity : AppCompatActivity() {
             val id = detailId
             if (savedMode && id > 0) MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.delete_trip)
-                .setMessage(getString(R.string.delete_trip_confirmation, id))
+                .setMessage(getString(R.string.delete_trip_confirmation, effectiveTitle()))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.delete_trip) { _, _ -> savedTrips.delete(accountId, id) }
                 .show()
@@ -305,6 +310,7 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.planning_back).setOnClickListener { goBack() }
         findViewById<View>(R.id.route_details).setOnClickListener {
             currentRoute?.let { routeDetail = true; showRoute(it) }
+            detailsOpenedAt = SystemClock.elapsedRealtime()
         }
         findViewById<MaterialButton>(R.id.spot_search).setOnClickListener {
             hideKeyboard()
@@ -786,18 +792,20 @@ class PlanningActivity : AppCompatActivity() {
         val searching = places is PlaceSearchViewModel.State.Loading && places.query == departureQuery
         val failed = places is PlaceSearchViewModel.State.Failed && places.query == departureQuery
         val status = hint ?: when {
+            // Built-in matches are listed at once, so say what the search itself is doing first.
+            searching -> R.string.place_searching
+            failed -> if (results.isEmpty()) R.string.departure_search_failed else R.string.departure_search_offline
             departureMissing && departureQuery.isBlank() -> R.string.departure_search_first
             departureMissing && results.isNotEmpty() -> R.string.departure_search_found
             departureQuery.isBlank() || results.isNotEmpty() -> null
-            searching -> R.string.place_searching
-            failed -> R.string.departure_search_failed
             places is PlaceSearchViewModel.State.Ready && places.query == departureQuery -> R.string.departure_search_empty
             else -> null
         }
+        val reminder = R.string.departure_search_found.takeIf { departureMissing && failed && results.isNotEmpty() }
         findViewById<TextView>(R.id.departure_search_status).apply {
             visibility = if (status == null) View.GONE else View.VISIBLE
-            text = status?.let { getString(it) }.orEmpty()
-            setTextColor(getColor(if (departureMissing) R.color.travel_error else R.color.travel_secondary_text))
+            text = listOfNotNull(status, reminder).joinToString("\n") { getString(it) }
+            setTextColor(getColor(if (departureMissing && !searching) R.color.travel_error else R.color.travel_secondary_text))
         }
         val list = findViewById<LinearLayout>(R.id.departure_results)
         list.removeAllViews()
@@ -844,18 +852,29 @@ class PlanningActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.conditions_summary).text = buildString {
             append(getString(R.string.conditions_summary,
                 conditions.departure.name, duration(conditions.availableTime.minutes.toLong()), conditions.budgetTwd))
+            // The suggested time can be tomorrow morning, so keep the date in sight.
+            conditions.departureEpochSeconds?.let { append("\n").append(getString(R.string.v2_date, TripClock.format(it))) }
             conditions.transportCostTwd?.let { append("\n").append(getString(R.string.transport_cost_reserved, it)) }
             rain.chance(conditions)?.takeIf { it >= RainViewModel.LIKELY }
                 ?.let { append("\n").append(getString(R.string.conditions_rain, it)) }
         }
     }
 
-    private fun renderSpots(conditions: TripConditions) {
-        findViewById<TextView>(R.id.catalog_source).text = buildString {
-            if (bundled.spots.value == null) appendLine(getString(R.string.v2_catalog_loading))
-            else if (localSpots.size == PlanningCatalog.attractions.size) appendLine(getString(R.string.v2_catalog_fallback))
-            append(getString(R.string.v2_attribution, localSpots.size))
+    /** Only while the larger online list is on its way or out of reach; planning works in the meantime. */
+    private fun renderCatalogStatus() {
+        val status = if (favoritesMode) null else when (onlineCatalog.state.value) {
+            OnlineCatalogViewModel.State.Loading -> R.string.online_loading_more
+            OnlineCatalogViewModel.State.Failed -> R.string.online_offline_fallback
+            else -> null
         }
+        findViewById<TextView>(R.id.catalog_source).apply {
+            text = status?.let { getString(it) }.orEmpty()
+            isVisible = status != null
+        }
+    }
+
+    private fun renderSpots(conditions: TripConditions) {
+        renderCatalogStatus()
         val query = findViewById<TextInputEditText>(R.id.spot_query).text.toString().trim()
         val spots = allSpots
         val recommended = if (favoritesMode) emptyList() else PlanningCatalog.recommend(conditions, query, spots, rainLikely(conditions))
@@ -962,8 +981,11 @@ class PlanningActivity : AppCompatActivity() {
         bindFavorite(card.findViewById(R.id.spot_favorite), spot)
         val distance = PlanningCatalog.distanceKm(conditions.departure, spot.location)
         val address = spot.address.ifBlank { getString(R.string.online_no_address) }
-        val fee = if (!spot.feeKnown) getString(R.string.spot_fee_unknown)
-            else getString(R.string.spot_fee, spot.admissionTwd)
+        val fee = when {
+            !spot.feeKnown -> getString(R.string.spot_fee_unknown)
+            spot.isPaid -> getString(R.string.spot_fee, spot.admissionTwd)
+            else -> getString(R.string.route_fee_free)
+        }
         card.findViewById<TextView>(R.id.spot_summary).text =
             listOf(address, preferenceIds.filterValues { it in spot.preferences }.keys
                 .joinToString("・") { getString(preferenceNames.getValue(it)) },
@@ -1231,7 +1253,7 @@ class PlanningActivity : AppCompatActivity() {
         }
         departure.findViewById<View>(R.id.route_stop_tag).isVisible = true
         departure.findViewById<View>(R.id.route_stop_line).apply {
-            isVisible = detail
+            isVisible = true
             updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = resources.getDimensionPixelSize(R.dimen.travel_space_large) }
         }
         departure.findViewById<View>(R.id.route_stop_actions).isVisible = false
@@ -1243,6 +1265,13 @@ class PlanningActivity : AppCompatActivity() {
             row.findViewById<TextView>(R.id.route_stop_title).text =
                 if (stop.isRest) getString(R.string.travel_route_rest_name, stop.location.name) else stop.location.name
             row.contentDescription = getString(title, index + 1, stop.location.name)
+            row.findViewById<View>(R.id.route_stop_line).apply {
+                isVisible = true
+                // Only the details go on with the way back; here the line ends behind the last number.
+                if (!detail && index == route.stops.lastIndex) updateLayoutParams {
+                    height = resources.getDimensionPixelSize(R.dimen.travel_space_large)
+                }
+            }
             if (detail) renderStopDetails(row, route, index, arrivals)
             row.findViewById<View>(R.id.route_stop_actions).apply {
                 contentDescription = getString(R.string.travel_stop_actions_for, stop.location.name)
@@ -1260,7 +1289,6 @@ class PlanningActivity : AppCompatActivity() {
                 bindLeg(it.travelMinutes, route.stops.getOrNull(index - 1)?.location ?: route.conditions.departure, stop.location)
             }
         }
-        row.findViewById<View>(R.id.route_stop_line).isVisible = true
         row.findViewById<View>(R.id.route_stop_card).apply {
             setBackgroundResource(R.drawable.travel_card)
             setPaddingRelative(resources.getDimensionPixelSize(R.dimen.travel_space_medium), 0, 0, 0)
@@ -1688,8 +1716,8 @@ class PlanningActivity : AppCompatActivity() {
             return
         }
         if (showingRoute) {
-            savedInDraft = false
-            savedTrips.resetSave()
+            // A saved trip stays saved until something changes; markDirty() allows saving again.
+            if (!savedInDraft) savedTrips.resetSave()
             val conditions = collectConditions(false)
             if (conditions != null) showSpots(conditions) else showConditions()
             return

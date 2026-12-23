@@ -10,7 +10,7 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/map_copyright"
             style="@style/Widget.WhereToGo.Button.Text" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:minHeight="@dimen/travel_touch_target"
-            android:insetTop="0dp" android:insetBottom="0dp"
+            android:insetTop="10dp" android:insetBottom="10dp"
             android:paddingStart="@dimen/travel_space_small" android:paddingEnd="@dimen/travel_space_small"
             android:textAppearance="@style/TextAppearance.WhereToGo.Caption"
             android:layout_marginBottom="@dimen/travel_space_xsmall" android:layout_marginEnd="@dimen/travel_space_xsmall"

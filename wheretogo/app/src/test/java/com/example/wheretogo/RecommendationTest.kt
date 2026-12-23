@@ -69,6 +69,26 @@ class RecommendationTest {
         assertTrue(market.openingWindows.isEmpty())
     }
 
+    @Test fun trailsAndTheWatersideAreForDaylightButStayTheUsersChoice() {
+        val trail = spot("山上步道", 3.0, "桃園市", "甲區")
+        val waterfall = spot("深山瀑布", 4.0, "桃園市", "乙區")
+        val street = spot("另一條老街", 5.0, "桃園市", "丙區")
+        val all = listOf(trail, waterfall, street)
+        fun leavingAt(time: String) = conditions(AvailableTime.HALF_DAY, 0).copy(departureEpochSeconds = TripClock.parse(time))
+        fun suggested(time: String) = PlanningCatalog.recommend(leavingAt(time), catalogue = all).toSet()
+        assertEquals(all.toSet(), suggested("2026-12-26 13:00"))
+        assertEquals(setOf(street), suggested("2026-12-26 17:00"))
+        val plan = requireNotNull(RoutePlanner.automatic(leavingAt("2026-12-26 16:00"), all))
+        plan.stops.zip(plan.arrivals()).filter { (stop, _) -> stop != street }
+            .forEach { (stop, arrival) -> assertTrue(stop.location.name, TripClock.minuteOfDay(arrival) < 17 * 60) }
+        // Picked by hand after dark, the trail moves back but stays, without any claim about its opening hours.
+        val evening = leavingAt("2026-12-26 18:00")
+        val chosen = (RoutePlanner.arrange(evening, listOf(trail, street)) as RouteResult.Ready).route
+        assertEquals(listOf(street, trail), chosen.stops)
+        assertEquals(null, TripClock.visit(trail, evening.departureEpochSeconds))
+        assertTrue(trail.openingWindows.isEmpty())
+    }
+
     @Test fun aFullDayLeavesAnHourToEatAroundNoon() {
         val plan = requireNotNull(RoutePlanner.automatic(conditions(AvailableTime.ONE_DAY, 0), spots))
         val index = plan.stops.indexOfFirst { it.details?.mealMinutes == 60 }

@@ -21,12 +21,15 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.hypot
 
 enum class MapLoadState { IDLE, LOADING, READY, FAILED }
 
 /** A bounded, non-prefetching native OSM viewport; no JS, location permission or API key. */
 class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
-    private data class Marker(val indices: List<Int>, val x: Float, val y: Float, val label: String)
+    /** Drawn at [x], [y]; that is a little beside the real place when another marker would cover it. */
+    private data class Marker(val indices: List<Int>, val x: Float, val y: Float, val placeX: Float, val placeY: Float,
+                              val label: String)
 
     private var locations = emptyList<Departure>()
     private var markers = emptyList<Marker>()
@@ -39,6 +42,7 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val primary = context.getColor(R.color.travel_primary)
     private val deepBlue = context.getColor(R.color.travel_deep_blue)
+    private val leader = context.getColor(R.color.travel_text)
     private val backdrop = context.getColor(R.color.travel_secondary_container)
     private val path = Path()
     private val tileBounds = RectF()
@@ -59,7 +63,7 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
             locations = points
             rebuildGeometry()
             contentDescription = context.getString(R.string.route_map_description,
-                locations.mapIndexed { index, location -> "$index ${location.name}" }.joinToString("，"))
+                locations.mapIndexed { index, location -> "${label(index)} ${location.name}" }.joinToString("，"))
             invalidate()
         }
         scheduleAutoLoad()
@@ -88,12 +92,18 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
             val y = (point.y * scale).toFloat()
             if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        markers = pixels.indices.groupBy { locations[it].latitude to locations[it].longitude }.values.map { indices ->
-            val point = pixels[indices.first()]
-            Marker(indices, (point.x * scale).toFloat(), (point.y * scale).toFloat(),
-                indices.first().toString() + if (indices.size > 1) "+" else "")
+        val groups = pixels.indices.groupBy { locations[it].latitude to locations[it].longitude }.values.toList()
+        val places = groups.map { pixels[it.first()] }
+        val shown = viewport?.let { RouteMapGeometry.spread(places, MARKER_GAP, it.width, it.height) }.orEmpty()
+        markers = groups.mapIndexed { index, indices ->
+            Marker(indices, (shown[index].x * scale).toFloat(), (shown[index].y * scale).toFloat(),
+                (places[index].x * scale).toFloat(), (places[index].y * scale).toFloat(),
+                label(indices.first()) + if (indices.size > 1) "+" else "")
         }
     }
+
+    /** The same start mark and numbers as the list of stops. */
+    private fun label(index: Int) = if (index == 0) context.getString(R.string.route_start_badge) else index.toString()
 
     private fun scheduleAutoLoad() {
         ui.removeCallbacks(autoLoad)
@@ -182,6 +192,12 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
         paint.style = Paint.Style.STROKE
         canvas.drawPath(path, paint)
         paint.style = Paint.Style.FILL
+        paint.color = leader
+        markers.forEach { marker ->
+            if (hypot(marker.x - marker.placeX, marker.y - marker.placeY) < factor) return@forEach
+            canvas.drawLine(marker.placeX, marker.placeY, marker.x, marker.y, paint)
+            canvas.drawCircle(marker.placeX, marker.placeY, 3 * factor, paint)
+        }
         markers.forEach { marker ->
             paint.color = Color.WHITE
             canvas.drawCircle(marker.x, marker.y, 17 * factor, paint)
@@ -221,6 +237,8 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     companion object {
         private val cacheLock = Any()
+        // Two markers of 17 dp radius and a little air, in the logical pixels of RouteMapGeometry.
+        private const val MARKER_GAP = 36.0
         private const val TILE_BASE = "https://tile.openstreetmap.org"
         private const val USER_AGENT = "WhereToGoStudentProject/1.0 (Android; com.example.wheretogo)"
     }

@@ -36,6 +36,8 @@ data class LocalAttraction(
         when {
             "夜市" in location.name -> EVENING
             kind == SpotKind.MUSEUM || kind == SpotKind.FACTORY || kind == SpotKind.FARM -> DAYTIME
+            // Always open, but nobody should be sent to a trail or the waterside in the dark.
+            kind == SpotKind.TRAIL || kind == SpotKind.WATER -> DAYLIGHT
             else -> emptyList()
         }
     }
@@ -50,6 +52,8 @@ data class LocalAttraction(
     private companion object {
         val EVENING = listOf(OpeningWindow(127, 17 * 60, 24 * 60))
         val DAYTIME = listOf(OpeningWindow(127, 9 * 60, 17 * 60))
+        // The sun sets shortly after five in December.
+        val DAYLIGHT = listOf(OpeningWindow(127, 6 * 60, 17 * 60))
     }
 }
 

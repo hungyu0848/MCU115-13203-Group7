@@ -9,7 +9,7 @@
     android:paddingStart="@dimen/travel_space_medium"
     android:paddingEnd="@dimen/travel_space_medium"
     android:paddingTop="@dimen/travel_space_small"
-    android:paddingBottom="@dimen/travel_space_xsmall">
+    android:paddingBottom="@dimen/travel_space_medium">
 
     <com.google.android.material.checkbox.MaterialCheckBox
         android:id="@+id/spot_checked"
@@ -21,6 +21,7 @@
         android:drawablePadding="@dimen/travel_space_small"
         android:paddingStart="0dp"
         android:textStyle="bold"
+        android:textColor="@color/travel_text"
         android:textAppearance="@style/TextAppearance.WhereToGo.Item" />
 
     <LinearLayout

@@ -39,7 +39,7 @@ internal class OnlineCatalogViewModel : ViewModel() {
     }
 
     private companion object {
-        const val CACHE_MILLIS = 10 * 60_000L
+        const val CACHE_MILLIS = 6 * 60 * 60_000L
         private var cached: List<LocalAttraction>? = null
         private var fetchedAt = 0L
 
@@ -47,9 +47,16 @@ internal class OnlineCatalogViewModel : ViewModel() {
         @Synchronized fun readCatalogue(): List<LocalAttraction> {
             val current = cached
             if (current != null && SystemClock.elapsedRealtime() - fetchedAt < CACHE_MILLIS) return current
-            return OnlineAttractions.download().also {
-                fetchedAt = SystemClock.elapsedRealtime()
-                cached = it
+            return try {
+                OnlineAttractions.download().also {
+                    fetchedAt = SystemClock.elapsedRealtime()
+                    cached = it
+                }
+            } catch (e: Exception) {
+                // An older list beats none; the next screen tries again.
+                if (current == null) throw e
+                Log.w("OnlineCatalog", "Kept the earlier attraction list", e)
+                current
             }
         }
     }

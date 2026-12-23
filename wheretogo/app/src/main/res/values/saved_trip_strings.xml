@@ -12,7 +12,7 @@
     <string name="saved_trip_row">行程 %1$d · %2$s\n%3$d 站 · 約 %4$d 分鐘</string>
     <string name="trip_session_ended">登入狀態已變更，請返回首頁。</string>
     <string name="delete_trip">刪除行程</string>
-    <string name="delete_trip_confirmation">確定永久刪除行程 %1$d？</string>
+    <string name="delete_trip_confirmation">確定永久刪除「%1$s」？</string>
     <string name="trip_deleted">已刪除行程。</string>
     <string name="trip_missing">找不到這筆行程。</string>
     <string name="retry_saved_trips">重新載入行程</string>
