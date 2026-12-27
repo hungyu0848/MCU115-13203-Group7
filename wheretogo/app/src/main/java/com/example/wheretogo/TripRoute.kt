@@ -6,7 +6,7 @@ import kotlin.math.ceil
 /** Shared planning assumption; this does not use a roads or live traffic service. */
 object TravelEstimate {
     private const val DISTANCE_FACTOR = 1.5
-    private const val AVERAGE_KMH = 45.0
+    private const val AVERAGE_KMH = 30.0
     fun roadKm(straightDistanceKm: Double): Double = straightDistanceKm * DISTANCE_FACTOR
 
     fun minutes(straightDistanceKm: Double): Long {

@@ -14,10 +14,10 @@ class V2RouteTest {
         val conditions = TripConditions(origin, AvailableTime.TWO_HOURS, 100, departureEpochSeconds = whenLeaving)
         val route = (RoutePlanner.inOrder(conditions, listOf(stop("a", .01, 25), stop("b", .02, 10)))
             as RouteResult.Ready).route
-        assertEquals(listOf("2026-12-05 00:01", "2026-12-05 00:29"), route.arrivals().map(TripClock::format))
-        // 41 minutes out and visiting, then 2.2 km (5 minutes) back.
-        assertEquals(46L, route.totalMinutes)
-        assertEquals("2026-12-05 00:44", route.backAt()?.let(TripClock::format))
+        assertEquals(listOf("2026-12-05 00:02", "2026-12-05 00:31"), route.arrivals().map(TripClock::format))
+        // 43 minutes out and visiting, then 2.2 km (7 minutes) back.
+        assertEquals(50L, route.totalMinutes)
+        assertEquals("2026-12-05 00:48", route.backAt()?.let(TripClock::format))
         assertNull(TripClock.parse("2026-02-30 09:00"))
     }
 

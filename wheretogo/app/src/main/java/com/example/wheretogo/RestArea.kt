@@ -5,7 +5,7 @@ internal object RestArea {
     const val MINUTES = 15
     private const val MOST_EXTRA_MINUTES = 15L
     // Below this nobody needs a break.
-    private const val LEAST_RIDING_MINUTES = 20L
+    private const val LEAST_RIDING_MINUTES = 30L
     private val CENTRE = Regex("遊客(?:服務)?中心|旅遊服務中心|服務區|驛站")
     private val PARK = Regex("公園")
     // Parks in name only: a day out, a monument or somewhere without a place to sit down.

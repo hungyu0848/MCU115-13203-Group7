@@ -54,7 +54,7 @@
     <string name="conditions_summary">%1$s 出發 · %2$s · 每人 NT$ %3$d 以內</string>
     <string name="online_no_address">官方資料未提供地址</string>
     <string name="online_budget_note">部分景點可能另收門票，出發前可查詢官方資訊。</string>
-    <string name="estimate_note">景點依直線距離 × 1.5、平均 45 km/h 分別試算往返時間。預算涵蓋已知入場費和你填寫的交通預留額。多點行程的全程時間與費用會在安排順序時重新檢查。</string>
+    <string name="estimate_note">景點依直線距離 × 1.5、平均 30 km/h 分別試算往返時間。預算涵蓋已知入場費和你填寫的交通預留額。多點行程的全程時間與費用會在安排順序時重新檢查。</string>
     <string name="spot_photos">查看照片</string>
     <string name="source_link">查看官方資訊</string>
     <string name="browser_unavailable">找不到可開啟網頁的應用程式。</string>
