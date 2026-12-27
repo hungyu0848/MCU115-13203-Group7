@@ -10,7 +10,7 @@
     <string name="route_combined_budget_error">已知入場費與預留交通費共 NT$ %1$d，超過每人預算 NT$ %2$d。</string>
     <string name="route_transport_summary">預留交通費 NT$ %1$d · 已知費用共 NT$ %2$d／人</string>
     <string name="route_summary">%1$d 站 · 參觀順序\n交通粗估 %2$d 分鐘 + 停留 %3$d 分鐘\n合計約 %4$d 分鐘 · 已知入場 NT$ %5$d／人</string>
-    <string name="route_map_label">景點位置與順序示意（直線連線）</string>
+    <string name="route_map_label">景點位置與順序示意</string>
     <string name="route_order_label">建議參觀順序</string>
     <string name="route_start">起　%1$s（出發地）</string>
     <string name="route_stop">%1$d　%2$s\n%3$s\n建議停留 %4$d 分鐘 · 基本入場 NT$ %5$d</string>

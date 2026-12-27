@@ -56,17 +56,36 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
     var loadState = MapLoadState.IDLE
         private set
     internal var tileLoader: (MapTile) -> Bitmap = { downloadTile(it) }
+    private val roads = RoadRouteLoader()
+    private var road: RoadRoute? = null
+    internal var roadLoader: (List<Departure>) -> RoadRoute = { RoadRoutes.load(it) }
 
     fun setRoute(route: TripRoute) {
         val points = listOf(route.conditions.departure) + route.stops.map { it.location }
         if (points != locations) {
             locations = points
+            road = RoadRoutes.cached(points)
             rebuildGeometry()
             contentDescription = context.getString(R.string.route_map_description,
                 locations.mapIndexed { index, location -> "${label(index)} ${location.name}" }.joinToString("，"))
             invalidate()
         }
         scheduleAutoLoad()
+        requestRoad()
+    }
+
+    /** Straight lines show at once; the road line replaces them if and when it arrives. */
+    private fun requestRoad() {
+        if (road != null) return
+        val stops = locations
+        roads.request(stops, roadLoader) { answer ->
+            if (stops == locations) {
+                road = answer
+                rebuildGeometry()
+                scheduleAutoLoad()
+                invalidate()
+            }
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -77,7 +96,7 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     private fun rebuildGeometry() {
         val viewport = if (locations.isNotEmpty() && width / scale >= 96 && height / scale >= 96)
-            RouteMapGeometry.fit(locations, width / scale, height / scale) else null
+            RouteMapGeometry.fitRoad(locations, road?.line.orEmpty(), width / scale, height / scale) else null
         if (viewport != geometry) {
             cancelLoading()
             geometry = viewport
@@ -87,10 +106,11 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
         path.rewind()
         val pixels = viewport?.let { map -> locations.map(map::point) }.orEmpty()
-        for ((index, point) in pixels.withIndex()) {
-            val x = (point.x * scale).toFloat()
-            val y = (point.y * scale).toFloat()
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        val along = road
+        if (viewport == null || along == null) addLine(pixels) else {
+            addLine(along.line.map(viewport::point))
+            // Joins each stop to the road nearest to it.
+            pixels.zip(along.snapped.map(viewport::point)).forEach { (stop, onRoad) -> addLine(listOf(stop, onRoad)) }
         }
         val groups = pixels.indices.groupBy { locations[it].latitude to locations[it].longitude }.values.toList()
         val places = groups.map { pixels[it.first()] }
@@ -105,6 +125,12 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
     /** The same start mark and numbers as the list of stops. */
     private fun label(index: Int) = if (index == 0) context.getString(R.string.route_start_badge) else index.toString()
 
+    private fun addLine(points: List<MapPoint>) = points.forEachIndexed { index, point ->
+        val x = (point.x * scale).toFloat()
+        val y = (point.y * scale).toFloat()
+        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+
     private fun scheduleAutoLoad() {
         ui.removeCallbacks(autoLoad)
         ui.post(autoLoad)
@@ -112,6 +138,7 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     fun loadVisibleTiles() {
         if (!isAttachedToWindow || !isShown || geometry == null) return
+        requestRoad()
         if (loadState == MapLoadState.LOADING || loadState == MapLoadState.READY) return
         if (tiles.size > 24 || tiles.isEmpty()) { updateState(MapLoadState.FAILED); return }
         val pending = tiles.filterNot(images::containsKey)
@@ -225,6 +252,7 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     override fun onDetachedFromWindow() {
         cancelLoading()
+        roads.cancel()
         executor.shutdownNow()
         super.onDetachedFromWindow()
     }
@@ -233,6 +261,7 @@ class RouteMapView @JvmOverloads constructor(context: Context, attrs: AttributeS
         super.onAttachedToWindow()
         if (executor.isShutdown) executor = Executors.newSingleThreadExecutor()
         scheduleAutoLoad()
+        requestRoad()
     }
 
     companion object {

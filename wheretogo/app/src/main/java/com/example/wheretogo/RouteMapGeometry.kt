@@ -62,6 +62,13 @@ data class RouteMapGeometry(val zoom: Int, val left: Double, val top: Double, va
                 ((1 - ln(tan(latitude) + 1 / cos(latitude)) / Math.PI) / 2).coerceIn(0.0, 1.0))
         }
 
+        /** Fits the stops, and zooms out only when the road line would otherwise leave the map. */
+        fun fitRoad(stops: List<Departure>, road: List<Departure>, width: Double, height: Double): RouteMapGeometry {
+            val map = fit(stops, width, height)
+            val inside = road.all { map.point(it).run { x in 8.0..width - 8 && y in 8.0..height - 8 } }
+            return if (inside) map else fit(stops + road, width, height)
+        }
+
         fun fit(points: List<Departure>, width: Double, height: Double): RouteMapGeometry {
             require(points.isNotEmpty() && width >= 96 && height >= 96)
             val units = points.map { normalized(it) }

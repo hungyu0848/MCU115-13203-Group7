@@ -162,6 +162,8 @@ class RouteFlowTest {
             scenario.chooseDeparture()
             scenario.onActivity { activity ->
                 openSpots(activity)
+                // Without a road answer the map keeps its straight lines, and tile counts stay predictable.
+                activity.findViewById<RouteMapView>(R.id.route_map).roadLoader = { throw IOException("No road route") }
                 activity.findViewById<RouteMapView>(R.id.route_map).tileLoader = { tile ->
                     if (requests.incrementAndGet() > 1) throw IOException("Test network failure")
                     firstTile.set(tile)
