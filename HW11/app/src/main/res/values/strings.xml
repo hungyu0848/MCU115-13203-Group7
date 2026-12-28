@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">ML Kit 翻譯</string>
+  <string name="choice_java_description">開啟 Java 版的翻譯畫面</string>
+  <string name="choice_kotlin_description">開啟 Kotlin 版的翻譯畫面</string>
+  <string name="translated_text_hint">翻譯結果</string>
+  <string name="downloaded_models_label">已下載的模型：%1$s</string>
+  <string name="translate_progress">翻譯中&#8230;</string>
+  <string name="translate_failed">翻譯失敗，請確認網路連線後再試一次</string>
+  <string name="delete_model">刪除模型</string>
+  <string name="download_model">下載模型</string>
+  <string name="switch_languages">交換語言</string>
+  <string name="unknown_error">發生未知的錯誤</string>
+  <string name="source_text_hint">輸入要翻譯的文字</string>
+</resources>
