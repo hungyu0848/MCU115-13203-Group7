@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">MajorCityTemp</string>
+    <string name="select_city">選擇城市</string>
+    <string name="get_weather">Get Weather</string>
+</resources>
