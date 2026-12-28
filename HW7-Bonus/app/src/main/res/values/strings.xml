@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HW7 加分題</string>
+    <string name="driving">開車</string>
+    <string name="walking">走路</string>
+    <string name="bicycling">單車</string>
+    <string name="taipei_101">台北 101</string>
+    <string name="taipei_main_station">台北車站</string>
+    <string name="missing_api_key">找不到 API 金鑰，請在 local.properties 設定 MAPS_API_KEY</string>
+    <string name="route_not_found">找不到%1$s路線</string>
+    <string name="route_failed">無法取得%1$s路線：%2$s</string>
+</resources>
